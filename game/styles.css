@@ -1,0 +1,83 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#081120;color:#f1f5f9;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#app{width:1280px;height:800px;margin:0 auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+/* ---- one-line HUD: title, mission, turn, bell, turn order, end turn ---- */
+#hud{display:flex;align-items:center;gap:10px;height:54px;background:#101f33;
+  border:2px solid #2dd4bf33;border-radius:14px;padding:0 14px}
+#title{font-size:26px;font-weight:900;letter-spacing:1px;color:#fde68a;white-space:nowrap}
+#hud-mission{font-size:14px;font-weight:800;white-space:nowrap;color:#e2e8f0}
+#hud-turn,#hud-bell{font-size:16px;font-weight:900;background:#081120;border-radius:9px;
+  padding:6px 12px;white-space:nowrap}
+#hud-bell{color:#fde68a}
+#initiative{display:flex;align-items:center;gap:4px;margin-left:auto;min-width:0}
+#initiative .cap{font-size:10px;font-weight:900;letter-spacing:1px;color:#7d93ad;
+  line-height:1.1;text-align:center;margin-right:2px}
+.chip{font-size:11.5px;font-weight:800;line-height:1;border-radius:8px;padding:6px 7px;
+  border:2px solid transparent;background:#081120;white-space:nowrap}
+.chip.warden{color:#5eead4}.chip.wraith{color:#fda4af}
+.chip.now{border-color:#facc15;background:#3b2f0b;color:#fde68a}
+.chip.done{opacity:.38}
+.chip .stun{color:#facc15}
+button{white-space:nowrap;background:#134e4a;color:#ccfbf1;border:2px solid #2dd4bf;border-radius:10px;
+  font:800 13px system-ui,sans-serif;padding:7px 10px;cursor:pointer}
+button:hover{background:#0f766e}
+button:disabled{opacity:.4;cursor:default}
+#btn-end{background:#b45309;border-color:#facc15;color:#fff7ed;font-size:15px;padding:9px 16px}
+/* ---- stage: board owns ~73% of the frame, rail is forecast only ---- */
+#stage{display:flex;gap:8px;flex:1;min-height:0}
+#board{width:936px;height:722px;flex:none;border-radius:14px;border:2px solid #2dd4bf44;
+  background:#0d1c2e;cursor:pointer}
+#panel{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+#objective{background:#101f33;border:2px solid #2dd4bf2b;color:#e2e8f0;border-radius:14px;
+  padding:10px 14px;font-size:16px;font-weight:800;line-height:1.3}
+#objective small{display:block;font-size:12.5px;color:#94a3b8;font-weight:600;margin-top:3px}
+#forecast{background:#fdf6e3;color:#1c1917;border-radius:14px;padding:14px 16px;min-height:196px}
+#forecast h3{font-size:12.5px;letter-spacing:2px;color:#92400e}
+#forecast .big{font-size:27px;font-weight:900;line-height:1.12;margin:5px 0 7px}
+#forecast .big .kill{color:#b91c1c}
+#forecast p{font-size:14.5px;line-height:1.45;color:#44403c}
+#forecast p+p{margin-top:6px}
+#forecast .plate{margin-top:10px;background:#713f12;color:#fde68a;border-radius:10px;
+  padding:9px 6px;font-size:16px;font-weight:900;text-align:center;letter-spacing:.2px;line-height:1.25}
+#forecast .tileline{margin-top:10px;font-size:12.5px;font-weight:700;color:#57534e}
+#actions{display:flex;flex-wrap:wrap;gap:8px}
+#actions button{flex:1;min-width:120px;padding:13px 8px;font-size:15.5px}
+#btn-ring{background:#b45309;border-color:#facc15;color:#fff7ed}
+#log{flex:1;background:#101f33;border:2px solid #2dd4bf2b;border-radius:14px;padding:11px 14px;
+  font-size:13.5px;line-height:1.55;overflow:hidden;color:#cbd5e1}
+#log b{color:#fde68a}
+#utility{display:flex;gap:6px}
+#utility button{flex:1;padding:8px 2px;font-size:12.5px}
+/* ---- overlays: campaign, camp, terrain legend, win/lose ---- */
+#overlay{position:fixed;inset:0;background:rgba(4,10,20,.9);display:flex;align-items:center;justify-content:center;z-index:5}
+#overlay[hidden]{display:none}
+.sheet{width:1140px;max-height:764px;overflow:auto;background:linear-gradient(160deg,#132539,#0b1626);
+  border:3px solid #facc1566;border-radius:22px;padding:26px 34px}
+.sheet h1{font-size:44px;color:#fde68a;letter-spacing:1px}
+.sheet h2{font-size:20px;color:#5eead4;margin:4px 0 14px}
+.sheet p{font-size:16px;color:#e2e8f0;line-height:1.5}
+.mapgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+.mission{background:#fdf6e3;color:#1c1917;border-radius:16px;padding:14px 16px;cursor:pointer;border:3px solid transparent}
+.mission:hover{border-color:#facc15}
+.mission.locked{opacity:.45;cursor:default}
+.mission .num{font-size:13px;font-weight:900;letter-spacing:2px;color:#92400e}
+.mission h3{font-size:20px;margin:2px 0}
+.mission p{font-size:13.5px;color:#44403c}
+.mission .stars{font-size:18px;color:#d97706;letter-spacing:3px}
+.campgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+.upgrade{background:#132539;border:2px solid #2dd4bf55;border-radius:14px;padding:12px}
+.upgrade h3{font-size:16px;color:#5eead4}
+.upgrade p{font-size:13px;color:#cbd5e1;margin:4px 0}
+.upgrade .nums{font-weight:900;color:#fde68a;font-size:14px}
+.upgrade button{margin-top:8px;width:100%}
+.legendgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.legendcard{background:#101f33;border:2px solid #2dd4bf33;border-radius:14px;padding:14px}
+.legendcard h3{font-size:17px;color:#fde68a;margin-bottom:5px}
+.legendcard p{font-size:14px;color:#cbd5e1}
+.lg{display:inline-block;width:18px;height:18px;border-radius:5px;margin-right:9px;vertical-align:-4px}
+.lg.forest{background:#166534}.lg.high{background:#a16207}.lg.rubble{background:#64748b}
+.lg.water{background:#155e75}.lg.wall{background:#334155}.lg.meadow{background:#23465a}
+.sheet .row{display:flex;gap:12px;align-items:center;margin-top:16px}
+.sheet .row button{font-size:17px;padding:12px 22px}
+.bigstars{font-size:52px;color:#facc15;letter-spacing:10px}
+#forecast .plate small{font-size:13px;font-weight:800;color:#fde68acc}

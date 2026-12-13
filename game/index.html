@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BELLWARD - RING the bell, PUSH the wraiths, STUN the night</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div id="title">BELLWARD</div>
+    <div id="hud-mission">MISSION 7/8</div>
+    <div id="hud-turn">TURN 5</div>
+    <div id="hud-bell">BELL 18/24</div>
+    <div id="initiative" aria-label="Turn order"></div>
+    <button id="btn-end">END TURN</button>
+  </header>
+  <main id="stage">
+    <canvas id="board" width="936" height="722"></canvas>
+    <aside id="panel">
+      <div id="objective"></div>
+      <div id="forecast"></div>
+      <div id="actions"></div>
+      <div id="log"></div>
+      <div id="utility">
+        <button id="btn-undo">Undo</button>
+        <button id="btn-restart">Restart</button>
+        <button id="btn-map">Map</button>
+        <button id="btn-help">Terrain</button>
+        <button id="btn-mute">Sound</button>
+      </div>
+    </aside>
+  </main>
+  <div id="overlay" hidden></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
