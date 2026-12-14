@@ -1,10 +1,11 @@
-# LONGSHADOW — tilt the sun, wait, cut with your shadow: 144 unit forms, 96 techniques, 48 missions, 36 foes, 12 bosses
+# LONGSHADOW — a living painting: tilt the sun, wait, cut with your shadow: 144 unit forms, 96 techniques, 48 missions, 36 foes, 12 bosses
 
 [![make.fun · best-turn-based-tactics-game-20261213-1600](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 [![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/Ajot00/best-turn-based-tactics-game-20261213-1600-bot/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 [![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/Ajot00/best-turn-based-tactics-game-20261213-1600-bot/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 
-The sun is going down on the cliff and the night is walking up it.
+A living painting at dusk: brush-stroke tiles, sun rays,
+recoiling foes, sparks along a wide shadow blade. The sun is going down on the cliff and the night is walking up it.
 Your squad cannot out-club the dark, so Mira does the oldest trick
 on the plateau: she waits. Every WAIT lengthens her shadow —
 x1, x2, x3. TILT THE SUN turns every shadow on the board at once.

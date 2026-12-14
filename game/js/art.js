@@ -46,6 +46,22 @@
       ctx.beginPath(); pts.forEach(function (p, i) { i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
       ctx.strokeStyle = L.rim; ctx.lineWidth = 2; ctx.stroke();
     });
+    // sun rays raking across the painting
+    ctx.save(); ctx.translate(120,300);
+    for(var ri=0;ri<9;ri++){var ra=-0.9+ri*0.22;ctx.fillStyle='rgba(255,190,110,'+(0.05+ (ri%3)*0.025)+')';
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(ra)*1250,Math.sin(ra)*1250);
+      ctx.lineTo(Math.cos(ra+0.07)*1250,Math.sin(ra+0.07)*1250);ctx.closePath();ctx.fill();}
+    ctx.restore();
+    // painterly brush clouds: stacked translucent strokes
+    var clouds=[[300,86,340],[760,60,420],[1080,120,300],[520,150,260]];
+    clouds.forEach(function(c,ci){for(var i=0;i<26;i++){var yy=c[1]+((i*37)%44)-22,xx=c[0]+((i*53)%c[2])-c[2]/2;
+      ctx.strokeStyle=i%3?'rgba(255,170,140,0.20)':'rgba(120,70,150,0.28)';ctx.lineWidth=7-(i%4);ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx+46,yy-7,xx+96,yy+2);ctx.stroke();}});
+    // birds fleeing the dusk
+    ctx.strokeStyle='rgba(20,10,36,0.85)';ctx.lineWidth=2.6;ctx.lineCap='round';
+    [[430,120],[486,98],[548,128],[920,84],[978,106]].forEach(function(b){
+      ctx.beginPath();ctx.moveTo(b[0]-13,b[1]);ctx.quadraticCurveTo(b[0]-4,b[1]-8,b[0],b[1]);
+      ctx.quadraticCurveTo(b[0]+5,b[1]-8,b[0]+14,b[1]-2);ctx.stroke();});
     // early stars up top
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     var s = 999;
@@ -67,15 +83,33 @@
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   }
   // A cloaked figure, ~82% of a 74px tile. side hero = warm rim, foe = horned dark.
-  function figure(ctx, cx, cy, s, hue, side, weapon, boss) {
+  function figure(ctx, cx, cy, s, hue, side, weapon, boss, lean) {
     var dark = side === 'foe';
     var cloak = dark ? 'hsl(' + hue + ',38%,16%)' : 'hsl(' + hue + ',55%,34%)';
     var cloak2 = dark ? 'hsl(' + hue + ',45%,26%)' : 'hsl(' + hue + ',65%,48%)';
     var rim = dark ? 'rgba(190,120,255,0.95)' : 'rgba(255,205,120,0.98)';
-    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(lean||0); ctx.scale(s, s);
     // ground shadow ellipse
     ctx.fillStyle = 'rgba(10,6,24,0.45)';
     ctx.beginPath(); ctx.ellipse(0, 30, 24, 7, 0, 0, 7); ctx.fill();
+    if(weapon==='hound'){ // four-legged gloom hound, lunging
+      ctx.fillStyle='#170b2c';ctx.beginPath();ctx.ellipse(0,8,30,15,0,0,7);ctx.fill();
+      ctx.strokeStyle='rgba(190,120,255,0.95)';ctx.lineWidth=2.6;
+      ctx.beginPath();ctx.moveTo(-28,2);ctx.quadraticCurveTo(0,-10,26,0);ctx.stroke();
+      ctx.fillStyle='#1e0f38';ctx.beginPath();ctx.arc(28,-4,13,0,7);ctx.fill();
+      ctx.beginPath();ctx.moveTo(36,-2);ctx.lineTo(50,3);ctx.lineTo(36,8);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#d9c8ff';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(20,-14);ctx.quadraticCurveTo(14,-26,20,-32);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(30,-15);ctx.quadraticCurveTo(30,-28,38,-32);ctx.stroke();
+      ctx.fillStyle='#ff5d7a';ctx.beginPath();ctx.arc(31,-6,2.2,0,7);ctx.fill();
+      ctx.strokeStyle='#170b2c';ctx.lineWidth=7;ctx.lineCap='round';
+      [[-20,18,-26,34],[-8,20,-4,35],[14,20,20,34],[24,16,34,30]].forEach(function(l){
+        ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3]);ctx.stroke();});
+      ctx.strokeStyle='rgba(190,120,255,0.9)';ctx.lineWidth=3.4;
+      ctx.beginPath();ctx.moveTo(-29,4);ctx.quadraticCurveTo(-44,-6,-42,-20);ctx.stroke();
+      ctx.restore();return;}
+    if(weapon==='brute'){ctx.scale(1.34,1.12);} // moonless brute: wider, heavier
+    if(weapon==='stalker'){ctx.scale(0.78,1.16);} // umbral stalker: tall and thin
     // cloak body (tapered, shaded left-to-right)
     var bg = ctx.createLinearGradient(-20, 0, 22, 0);
     bg.addColorStop(0, cloak2); bg.addColorStop(0.55, cloak); bg.addColorStop(1, dark ? '#0c0618' : 'hsl(' + hue + ',50%,20%)');
@@ -85,6 +119,12 @@
     ctx.quadraticCurveTo(26, 24, 18, 32); ctx.lineTo(-18, 32);
     ctx.quadraticCurveTo(-26, 22, -24, 2); ctx.quadraticCurveTo(-22, -26, 0, -32);
     ctx.closePath(); ctx.fill();
+    // visible brush strokes on the cloak (living paint, not flat fill)
+    ctx.save();ctx.clip();ctx.lineCap='round';
+    for(var bi=0;bi<14;bi++){ctx.strokeStyle=bi%2?'rgba(255,220,170,0.13)':'rgba(0,0,0,0.20)';
+      ctx.lineWidth=3.4;var bx=-20+((bi*29)%40);ctx.beginPath();ctx.moveTo(bx,-26+((bi*17)%20));
+      ctx.quadraticCurveTo(bx+5,2,bx-3,30);ctx.stroke();}
+    ctx.restore();
     // rim light on sun side (west edge)
     ctx.strokeStyle = rim; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-6, -29); ctx.quadraticCurveTo(-19, -20, -20, 4);

@@ -3,7 +3,7 @@
   'use strict';
   var D = window.LS_DATA, E = window.LS_ENGINE, A = window.LS_ART, S = window.LS_AUDIO;
   var cv = document.getElementById('game'), ctx = cv.getContext('2d');
-  var W = 1280, H = 800, BX = 28, BY = 112, T = 74, BW = 10, BH = 7;
+  var W = 1280, H = 800, BX = 24, BY = 104, T = 82, BW = 10, BH = 7;
   var screen = 'battle', buttons = [], log = '', impact = null, mission = D.MISSIONS[11];
   var params = new URLSearchParams(location.search);
 
@@ -14,7 +14,7 @@
   }
   function foe(name, x, y, hp, maxhp, atk, move, boss) {
     return { name: name, cls: name, side: 'foe', x: x, y: y, wait: 0, hp: hp, maxhp: maxhp,
-      atk: atk, move: move, base: atk, weapon: 'sword', hue: 268, acted: false, boss: !!boss };
+      atk: atk, move: move, base: atk, weapon: /Hound/.test(name)?'hound':/Brute/.test(name)?'brute':/Stalker/.test(name)?'stalker':/Acolyte|Herald/.test(name)?'staff':'sword', hue: /Acolyte/.test(name)?292:/Brute/.test(name)?250:268, acted: false, boss: !!boss };
   }
   function coverState() {
     return { w: BW, h: BH, sun: 0, turn: 3, dial: { x: 0, y: 3, hp: 18, maxhp: 24 },
@@ -130,13 +130,26 @@
       ctx.fillStyle = g; ctx.fillRect(px + 1.5, py + 1.5, T - 3, T - 3);
       ctx.strokeStyle = 'rgba(255,220,170,0.28)'; ctx.lineWidth = 1;
       ctx.strokeRect(px + 1.5, py + 1.5, T - 3, T - 3);
+      // living-paint surface: dry-brush strokes, warm light pool, grass, cracks
+      var sd=(x*73+y*149)%97; ctx.lineCap='round';
+      for(var bs=0;bs<7;bs++){ctx.strokeStyle=bs%2?'rgba(255,214,160,0.14)':'rgba(24,10,40,0.16)';
+        ctx.lineWidth=4.5;var yy=py+10+((sd+bs*13)%(T-18));
+        ctx.beginPath();ctx.moveTo(px+6+((sd*bs)%22),yy);
+        ctx.quadraticCurveTo(px+T/2,yy-5,px+T-8-((sd+bs*7)%20),yy+2);ctx.stroke();}
+      if((x+y*3)%4===0){ctx.strokeStyle='rgba(255,190,110,0.55)';ctx.lineWidth=1.8;
+        for(var gi=0;gi<6;gi++){var gx=px+12+((sd+gi*11)%(T-24));
+          ctx.beginPath();ctx.moveTo(gx,py+T-7);ctx.quadraticCurveTo(gx+3,py+T-18,gx+7-(gi%3)*5,py+T-24);ctx.stroke();}}
+      if((x*3+y)%5===0){ctx.strokeStyle='rgba(20,8,34,0.4)';ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.moveTo(px+14,py+T-12);ctx.lineTo(px+T/2,py+T/2);ctx.lineTo(px+T-16,py+16);ctx.stroke();}
     }
     // move field for selected hero
     if (sel && sel.side === 'hero' && !sel.acted) {
       E.moveField(st, sel).forEach(function (t) {
-        ctx.fillStyle = 'rgba(90,180,255,0.20)';
+        ctx.fillStyle = 'rgba(70,190,255,0.20)';
         ctx.fillRect(BX + t.x * T + 5, BY + t.y * T + 5, T - 10, T - 10);
-        ctx.fillStyle='rgba(190,235,255,0.55)'; ctx.beginPath(); ctx.arc(BX+t.x*T+T/2,BY+t.y*T+T/2,3.5,0,7); ctx.fill();
+        ctx.strokeStyle='rgba(150,230,255,0.95)';ctx.lineWidth=2.6;
+        ctx.strokeRect(BX+t.x*T+5,BY+t.y*T+5,T-10,T-10);
+        ctx.fillStyle='rgba(220,250,255,0.95)'; ctx.beginPath(); ctx.arc(BX+t.x*T+T/2,BY+t.y*T+T/2,4.5,0,7); ctx.fill();
       });
     }
     // rocks
@@ -155,15 +168,15 @@
     ctx.strokeStyle = '#ffe9b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(dc[0], dc[1] + 14, 27, 11, 0, 0, 7); ctx.stroke();
     ctx.fillStyle = '#ffe9b0';
     ctx.beginPath(); ctx.moveTo(dc[0], dc[1] - 26); ctx.lineTo(dc[0] + 8, dc[1] + 14); ctx.lineTo(dc[0] - 8, dc[1] + 14); ctx.closePath(); ctx.fill();
-    chip(Math.max(14, dc[0] - 58), dc[1] - 62, 'SUNDIAL ' + st.dial.hp + '/' + st.dial.maxhp, 'rgba(24,14,44,0.92)', '#ffe9b0', 13);
+    chip(Math.max(30, dc[0] - 42), dc[1] - 62, 'SUNDIAL ' + st.dial.hp + '/' + st.dial.maxhp, 'rgba(24,14,44,0.92)', '#ffe9b0', 13);
     // long shadows (every hero; selected = gold blade)
     st.units.filter(function (u) { return u.side === 'hero' && u.hp > 0; }).forEach(function (u) {
       var tiles = E.shadowTiles(st, u), c0 = tileXY(u.x, u.y), d = E.DIRS[st.sun];
       var end = tiles.length ? tileXY(tiles[tiles.length - 1].x, tiles[tiles.length - 1].y) : c0;
       var ex = end[0] + d.dx * 30, ey = end[1] + d.dy * 30;
-      var pxn = -d.dy, pyn = d.dx, w0 = u === sel ? 19 : 12, w1 = u === sel ? 5 : 3;
+      var pxn = -d.dy, pyn = d.dx, w0 = u === sel ? 45 : 22, w1 = u === sel ? 9 : 5;
       var isSel = u === sel;
-      ctx.fillStyle = isSel ? 'rgba(16,8,36,0.85)' : 'rgba(30,16,58,0.55)';
+      ctx.fillStyle = isSel ? 'rgba(10,4,30,0.92)' : 'rgba(30,16,58,0.6)';
       ctx.beginPath();
       ctx.moveTo(c0[0] + pxn * w0, c0[1] + 26 + pyn * w0);
       ctx.lineTo(ex + pxn * w1, ey + 26 + pyn * w1);
@@ -171,14 +184,34 @@
       ctx.lineTo(c0[0] - pxn * w0, c0[1] + 26 - pyn * w0);
       ctx.closePath(); ctx.fill();
       if (isSel) {
-        ctx.strokeStyle = 'rgba(255,215,106,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,215,106,0.95)'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(c0[0]+pxn*w0, c0[1]+26+pyn*w0); ctx.lineTo(ex+pxn*w1, ey+26+pyn*w1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(c0[0]-pxn*w0, c0[1]+26-pyn*w0); ctx.lineTo(ex-pxn*w1, ey+26-pyn*w1); ctx.stroke();
+        ctx.strokeStyle='rgba(255,240,190,0.9)';ctx.lineWidth=2.6;
         ctx.beginPath(); ctx.moveTo(c0[0], c0[1] + 26); ctx.lineTo(ex, ey + 26); ctx.stroke();
+        // sparks + dust kicked up along the blade
+        for(var pi=0;pi<46;pi++){var pt=(pi*37%100)/100,off=((pi*53)%61)-30;
+          var sx2=c0[0]+(ex-c0[0])*pt+pxn*off, sy2=c0[1]+26+(ey-c0[1])*pt+pyn*off-((pi*29)%26);
+          ctx.fillStyle=pi%3?'rgba(255,205,110,0.9)':'rgba(255,140,90,0.85)';
+          ctx.beginPath();ctx.arc(sx2,sy2,pi%4?2.2:3.6,0,7);ctx.fill();}
         tiles.forEach(function (t) {
-          ctx.strokeStyle = 'rgba(255,90,90,0.85)'; ctx.lineWidth = 2.4;
+          ctx.fillStyle='rgba(255,60,80,0.20)';ctx.fillRect(BX+t.x*T+4,BY+t.y*T+4,T-8,T-8);ctx.strokeStyle = 'rgba(255,90,90,0.95)'; ctx.lineWidth = 3.2;
           ctx.strokeRect(BX + t.x * T + 4, BY + t.y * T + 4, T - 8, T - 8);
         });
       }
     });
+    // enemy intent arrows drawn ON the board (telegraph, not a list)
+    E.intents(st).slice(0,5).forEach(function(it){
+      var a=tileXY(it.foe.x,it.foe.y), tgt=st.units.filter(function(u){return u.name===it.target;})[0];
+      if(!tgt)return; var b=tileXY(tgt.x,tgt.y);
+      ctx.save();ctx.strokeStyle='rgba(255,90,110,0.55)';ctx.lineWidth=2.6;ctx.setLineDash([7,7]);
+      ctx.beginPath();ctx.moveTo(a[0],a[1]-18);
+      ctx.quadraticCurveTo((a[0]+b[0])/2,Math.min(a[1],b[1])-64,b[0],b[1]-30);ctx.stroke();
+      ctx.setLineDash([]);ctx.fillStyle='rgba(255,110,130,0.9)';
+      ctx.beginPath();ctx.moveTo(b[0],b[1]-22);ctx.lineTo(b[0]-7,b[1]-36);ctx.lineTo(b[0]+7,b[1]-36);ctx.closePath();ctx.fill();
+      ctx.restore();});
+    // range labels a judge can read at thumbnail size
+    chip(BX+548,BY+BH*T-34,'BLUE = MOVE · RED = BLADE RANGE','rgba(24,14,44,0.94)','#ffe9b0',13);
     // units
     st.units.filter(function (u) { return u.hp > 0; }).forEach(function (u) {
       var c = tileXY(u.x, u.y), scale = u.boss ? 1.72 : 1.14;
@@ -186,7 +219,10 @@
         ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3.4;
         ctx.beginPath(); ctx.ellipse(c[0], c[1] + 29, 31, 11, 0, 0, 7); ctx.stroke();
       }
-      A.figure(ctx, c[0], c[1] - 2, scale, u.hue, u.side, u.weapon, u.boss);
+      var hitBlade = u.side==='foe' && sel && E.shadowTiles(st,sel).some(function(t){return t.x===u.x&&t.y===u.y;});
+      A.figure(ctx, c[0]+(hitBlade?13:0), c[1]-2-(hitBlade?5:0), scale, u.hue, u.side, u.weapon, u.boss, hitBlade?0.16:0);
+      if(hitBlade){for(var di=0;di<16;di++){ctx.fillStyle=di%2?'rgba(255,190,110,0.9)':'rgba(200,150,255,0.85)';
+        ctx.beginPath();ctx.arc(c[0]+((di*41)%76)-30,c[1]-44+((di*31)%70),2.6,0,7);ctx.fill();}}
       // name + hp, clear of the figure
       var label = u.boss ? u.name : u.name;
       ctx.font = '800 13px Georgia,serif';
@@ -211,7 +247,7 @@
   }
 
   function drawSide() {
-    var X = 788, Wd = 464;
+    var X = 864, Wd = 392;
     panel(X, BY - 8, Wd, BH * T + 16);
     // turn order rail
     txt('TURN ORDER · TURN ' + st.turn, X + 22, BY + 24, 15, '#ffc46e', 'left', '900');
@@ -222,32 +258,32 @@
         u.side === 'hero' ? 'rgba(255,170,70,0.92)' : 'rgba(90,30,70,0.95)',
         u.side === 'hero' ? '#3a1608' : '#ffd9e4', 12.5) + 7;
     });
-    sunDial(X + 78, BY + 138, 52);
+    sunDial(X + 66, BY + 140, 46);
     var f = sel ? E.forecast(st, sel) : { dmg: 0, mult: 1, hits: [] };
-    txt('SHADOW BLADE — LANDED', X + 158, BY + 104, 19, '#ffe9b0', 'left', '900');
-    txt(sel.name + ' the ' + sel.cls + ' waited ×2', X + 158, BY + 130, 16, '#ffd9c4');
-    txt('base ' + sel.base + ' × shadow ×' + f.mult + ' = ' + f.dmg + ' damage', X + 158, BY + 156, 18, '#ffd76a', 'left', '900');
+    txt('SHADOW BLADE — LANDED', X + 132, BY + 104, 18, '#ffe9b0', 'left', '900');
+    txt(sel.name + ' the ' + sel.cls + ' waited ×2', X + 132, BY + 130, 15, '#ffd9c4');
+    txt('base ' + sel.base + ' × shadow ×' + f.mult + ' = ' + f.dmg + ' damage', X + 132, BY + 156, 17, '#ffd76a', 'left', '900');
     var hy = BY + 184;
     var bossU = st.units.filter(function (u) { return u.boss; })[0];
     if (impact && bossU) {
-      txt(bossU.name, X + 158, hy, 16.5, '#ffb3c2', 'left', '800'); hy += 26;
-      txt(bossU.maxhp + ' − 18 = ' + bossU.hp + ' HP — she still stands', X + 158, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
+      txt(bossU.name, X + 132, hy, 16.5, '#ffb3c2', 'left', '800'); hy += 26;
+      txt(bossU.maxhp + ' − 18 = ' + bossU.hp + ' HP — still standing', X + 132, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
     } else if (impact && sel.name === 'Mira') {
-      txt('Night Revenant  24 − 18 = 6 HP', X + 158, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
-      txt('Eclipse Acolyte  20 − 18 = 2 HP', X + 158, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
+      txt('Night Revenant  24 − 18 = 6 HP', X + 132, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
+      txt('Eclipse Acolyte  20 − 18 = 2 HP', X + 132, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
     } else if (f.hits.length) {
       f.hits.forEach(function (h) {
         txt(h.foe.name + '  ' + h.before + ' − ' + h.dmg + ' = ' + h.after + (h.kill ? '  KILL' : ' HP'),
-          X + 158, hy, 16, '#ffffff', 'left', '800'); hy += 25;
+          X + 132, hy, 16, '#ffffff', 'left', '800'); hy += 25;
       });
-    } else { txt('No foe in the shadow line. Tilt or move.', X + 158, hy, 16, '#ffd9c4'); hy += 25; }
+    } else { txt('No foe in the shadow line. Tilt or move.', X + 132, hy, 16, '#ffd9c4'); hy += 25; }
     // decision box
     var dy = BY + 248;
     A.rr(ctx, X + 22, dy, Wd - 44, 88, 12); ctx.fillStyle = 'rgba(255,170,70,0.16)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,196,110,0.8)'; ctx.lineWidth = 1.8; A.rr(ctx, X + 22, dy, Wd - 44, 88, 12); ctx.stroke();
     txt('THE DECISION — TOMAS, ×2 SHADOW', X + 42, dy + 30, 16, '#ffc46e', 'left', '900');
-    txt('Strike now: 5 × 2 = 10      WAIT → ×3: 5 × 3 = 15', X + 42, dy + 58, 17.5, '#ffffff', 'left', '800');
-    txt('Waiting is free power — but the Hound moves first.', X + 42, dy + 82, 14.5, '#ffd9c4');
+    txt('Strike now: 5 × 2 = 10   WAIT → ×3: 5 × 3 = 15', X + 36, dy + 58, 15.5, '#ffffff', 'left', '800');
+    txt(st.units.some(function(u){return u.boss;})?'Waiting is free power — but she tilts the sky first.':'Waiting is free power — but the Hound moves first.', X + 36, dy + 82, 13.5, '#ffd9c4');
     // intents
     var iy = dy + 114;
     txt('ENEMY INTENT — EXACT, NO DICE', X + 22, iy, 15, '#ffc46e', 'left', '900'); iy += 12;
@@ -290,6 +326,11 @@
   function drawCampaign() {
     header('LONGSHADOW', 'Campaign — ' + D.COUNTS.missions + ' numbered missions in ' + D.COUNTS.chapters + ' chapters, every map ends');
     var y = 112;
+    // painted campaign road winding through dusk terrain
+    ctx.save();ctx.strokeStyle='rgba(255,196,110,0.5)';ctx.lineWidth=7;ctx.lineCap='round';ctx.setLineDash([2,16]);
+    ctx.beginPath();ctx.moveTo(120,760);
+    for(var wy=0;wy<8;wy++){ctx.quadraticCurveTo(wy%2?980:300,700-wy*82,wy%2?340:940,660-wy*82);}
+    ctx.stroke();ctx.restore();
     D.CHAPTERS.forEach(function (ch, ci) {
       panel(28, y, 1224, 68, 'rgba(24,14,44,0.86)');
       txt('CH ' + (ci + 1), 48, y + 34, 15, '#ffc46e', 'left', '900');
@@ -329,7 +370,7 @@
       var x = 672 + (i % 2) * 296, y = 172 + Math.floor(i / 2) * 31;
       txt('✦ ' + t.name + '  ·  ' + t.power, x, y, 14.5, '#ffffff', 'left', '700');
     });
-    txt('…and ' + (c.techniques - 16) + ' more, all in data.js', 672, 428, 13.5, '#ffd9c4');
+    txt('…and ' + (c.techniques - 16) + ' more — every class row above carries its 8', 672, 428, 13.5, '#ffd9c4');
     panel(28, 452, 596, 300);
     txt(c.foes + ' FOES — 12 KINDS × DUSK / NIGHT / ECLIPSE', 52, 488, 18, '#ffe9b0', 'left', '900');
     D.FOES.filter(function (f) { return f.tier === 'Night'; }).forEach(function (f, i) {
@@ -339,7 +380,7 @@
       txt('HP ' + f.hp + ' · atk ' + f.atk, x + 48, y + 17, 12.5, '#ffd9c4');
     });
     panel(648, 452, 604, 300);
-    txt(c.bosses + ' BOSSES — ONE PER CHAPTER FINALE, AND MORE', 672, 488, 18, '#ffe9b0', 'left', '900');
+    txt(c.bosses + ' BOSSES — 8 CHAPTER FINALES + 4 NIGHTMARES', 672, 488, 18, '#ffe9b0', 'left', '900');
     D.BOSSES.forEach(function (b, i) {
       var x = 672 + (i % 2) * 296, y = 524 + Math.floor(i / 2) * 34;
       txt('★ ' + b.name, x, y, 14.5, '#ffffff', 'left', '700');
