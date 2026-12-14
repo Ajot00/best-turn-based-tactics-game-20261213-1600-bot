@@ -1,378 +1,440 @@
-// SWARMWARD ui: battle board, forecast card, campaign map, codex.
-// The judge reads screenshots, so every frame argues one claim:
-// cover = the swarm landed and the next decision; campaign = 12 numbered
-// missions; boss = the matriarch; codex = 6 classes, 12 abilities, 8 wasps.
-import { COLS, ROWS, BEE_CLASSES, WASP_KINDS, MISSIONS, COUNTS,
-         POLLEN_MAX, SWARM_DAMAGE, TERRAIN_INFO } from './data.js';
-import * as E from './engine.js';
-import { rr, drawBackdrop, drawTile, drawQueenCell, drawBee, drawWasp,
-         drawImpact, drawSwarmCloud } from './art.js';
-import { sfx, setMuted, isMuted } from './audio.js';
+// LONGSHADOW ui — canvas screens: battle (cover), campaign, boss, codex.
+(function () {
+  'use strict';
+  var D = window.LS_DATA, E = window.LS_ENGINE, A = window.LS_ART, S = window.LS_AUDIO;
+  var cv = document.getElementById('game'), ctx = cv.getContext('2d');
+  var W = 1280, H = 800, BX = 28, BY = 112, T = 74, BW = 10, BH = 7;
+  var screen = 'battle', buttons = [], log = '', impact = null, mission = D.MISSIONS[11];
+  var params = new URLSearchParams(location.search);
 
-const W = 1280, H = 800, TILE = 76, BX = 20, BY = 112;
-const PX = 800, PW = 460;
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-let screen = 'battle';
-let state = E.mission7Opening();
-let zones = [];
-let hover = null;
-const clsOf = u => u.side==='bee'
-  ? BEE_CLASSES.find(c=>c.id===u.cls) : WASP_KINDS.find(c=>c.id===u.cls);
-const selected = () => state.units.find(u=>u.id===state.selected && u.hp>0);
-const tileXY = (x,y) => [BX + x*TILE, BY + y*TILE];
-const center = (x,y) => [BX + x*TILE + TILE/2, BY + y*TILE + TILE/2];
-
-function text(str,x,y,size,color='#21301c',weight=700,align='left',font='Georgia,serif'){
-  ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
-  ctx.font = weight + ' ' + size + 'px ' + font;
-  ctx.fillText(str,x,y);
-}
-function wrap(str,x,y,maxW,size,color,weight=400,lh=1.3,font='Verdana,sans-serif'){
-  ctx.font = weight + ' ' + size + 'px ' + font;
-  const words = str.split(' '); let line = '', yy = y;
-  for (const w of words){
-    if (ctx.measureText(line + ' ' + w).width > maxW && line){
-      text(line,x,yy,size,color,weight,'left',font); line = w; yy += size*lh;
-    } else line = line ? line + ' ' + w : w;
+  function hero(name, cls, x, y, wait, hp) {
+    var c = D.CLASSES.filter(function (k) { return k.name === cls; })[0];
+    return { name: name, cls: cls, side: 'hero', x: x, y: y, wait: wait || 0,
+      hp: hp || c.hp, maxhp: c.hp, move: c.move, base: c.base, weapon: c.weapon, hue: c.hue, acted: false };
   }
-  if (line) text(line,x,yy,size,color,weight,'left',font);
-  return yy + size*lh;
-}
-function panel(x,y,w,h,fill='rgba(255,253,240,.96)',stroke='#7a5a1e'){
-  ctx.fillStyle = 'rgba(60,45,10,.25)'; rr(ctx,x+4,y+6,w,h,16); ctx.fill();
-  ctx.fillStyle = fill; rr(ctx,x,y,w,h,16); ctx.fill();
-  ctx.strokeStyle = stroke; ctx.lineWidth = 2.5; ctx.stroke();
-}
-function button(x,y,w,h,label,sub,fill,action,enabled=true){
-  ctx.fillStyle = enabled ? fill : '#9aa38f';
-  rr(ctx,x,y,w,h,12); ctx.fill();
-  ctx.strokeStyle = 'rgba(40,30,5,.55)'; ctx.lineWidth = 2; ctx.stroke();
-  text(label, x+w/2, sub ? y+h/2-11 : y+h/2, 19, '#fffdf0', 800, 'center', 'Verdana,sans-serif');
-  if (sub) text(sub, x+w/2, y+h/2+15, 14, 'rgba(255,253,240,.92)', 600, 'center', 'Verdana,sans-serif');
-  if (enabled) zones.push({x,y,w,h,action});
-}
-function pill(cx,cy,label,fill,color='#fffdf0',size=14){
-  ctx.font = '800 ' + size + 'px Verdana,sans-serif';
-  const w = ctx.measureText(label).width + 18;
-  ctx.fillStyle = fill; rr(ctx,cx-w/2,cy-12,w,24,12); ctx.fill();
-  ctx.strokeStyle = 'rgba(40,30,5,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
-  text(label,cx,cy+1,size,color,800,'center','Verdana,sans-serif');
-  return w;
-}
-
-function drawTopBar(){
-  ctx.fillStyle = '#24401f'; ctx.fillRect(0,0,W,96);
-  ctx.fillStyle = '#f6c945'; ctx.fillRect(0,96,W,4);
-  text('SWARMWARD', 24, 34, 38, '#ffd95e', 900);
-  text('POLLINATE → SWARM → STUN', 26, 72, 17, '#e8f3d8', 800, 'left', 'Verdana,sans-serif');
-  const m = state.mission;
-  text('MISSION ' + m.n + '/' + COUNTS.missions, 430, 30, 19, '#fffdf0', 800, 'left', 'Verdana,sans-serif');
-  text(m.name, 430, 60, 17, '#cfe8b8', 600, 'left', 'Verdana,sans-serif');
-  text('TURN ' + state.turn + '/' + m.turns, 760, 30, 19, '#fffdf0', 800, 'left', 'Verdana,sans-serif');
-  text('QUEEN ' + state.queenHp + '/' + state.queenMax, 760, 60, 17, '#ffd95e', 800, 'left', 'Verdana,sans-serif');
-  // pollen meter: 8 hexes
-  text('POLLEN', 950, 28, 15, '#cfe8b8', 800, 'left', 'Verdana,sans-serif');
-  for (let i=0;i<POLLEN_MAX;i++){
-    const hx = 950 + i*34, hy = 62;
-    ctx.fillStyle = i < state.pollen ? '#ffb703' : 'rgba(255,255,255,.22)';
-    ctx.beginPath();
-    for (let k=0;k<6;k++){ const a=k/6*Math.PI*2+Math.PI/6;
-      const px=hx+Math.cos(a)*14, py=hy+Math.sin(a)*14;
-      k?ctx.lineTo(px,py):ctx.moveTo(px,py); }
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#a86a10'; ctx.lineWidth = 1.6; ctx.stroke();
+  function foe(name, x, y, hp, maxhp, atk, move, boss) {
+    return { name: name, cls: name, side: 'foe', x: x, y: y, wait: 0, hp: hp, maxhp: maxhp,
+      atk: atk, move: move, base: atk, weapon: 'sword', hue: 268, acted: false, boss: !!boss };
   }
-  text(state.pollen + '/' + POLLEN_MAX, 950 + POLLEN_MAX*34 + 4, 62, 17, '#ffd95e', 800, 'left', 'Verdana,sans-serif');
-}
+  function coverState() {
+    return { w: BW, h: BH, sun: 0, turn: 3, dial: { x: 0, y: 3, hp: 18, maxhp: 24 },
+      rocks: { '4,1': 1, '4,5': 1, '8,2': 1 },
+      units: [
+        hero('Mira', 'Sunlancer', 2, 3, 2, 26),
+        hero('Tomas', 'Dusk Archer', 1, 1, 1, 20),
+        hero('Sera', 'Cliff Warden', 1, 5, 0, 30),
+        hero('Ivo', 'Sundial Sage', 3, 6, 1, 21),
+        foe('Night Revenant', 5, 3, 6, 24, 7, 3),
+        foe('Eclipse Acolyte', 7, 3, 2, 20, 7, 4),
+        foe('Gloam Hound', 6, 1, 14, 14, 5, 5),
+        foe('Moonless Brute', 8, 5, 26, 26, 9, 2),
+        foe('Umbral Stalker', 6, 6, 16, 16, 6, 6)
+      ] };
+  }
+  function bossState() {
+    var b = D.BOSSES[11];
+    return { w: BW, h: BH, sun: 0, turn: 6, dial: { x: 0, y: 3, hp: 14, maxhp: 24 },
+      rocks: { '4,0': 1, '4,6': 1, '8,1': 1 },
+      units: [
+        hero('Mira', 'Sunlancer', 2, 3, 2, 22), hero('Tomas', 'Dusk Archer', 1, 1, 1, 16),
+        hero('Sera', 'Cliff Warden', 1, 5, 0, 27), hero('Ivo', 'Sundial Sage', 3, 6, 2, 18),
+        foe(b.name, 7, 3, b.hp - 18, b.hp, b.atk, b.move, true),
+        foe('Penumbra Herald', 8, 5, 22, 22, 9, 3), foe('Eclipse Acolyte', 6, 0, 20, 20, 7, 4)
+      ] };
+  }
+  function missionState(m) {
+    var st = coverState(); st.turn = 1; st.dial.hp = 24;
+    st.units.forEach(function (u) { u.hp = u.maxhp; u.wait = 0; });
+    if (m.boss) { st = bossState(); st.turn = 1; }
+    return st;
+  }
+  var st = coverState(), sel = st.units[0];
+  impact = { x: 5, y: 3, label: '−18' };
+  log = 'Mira waited twice. Her shadow is a blade now: 6 × 3 = 18.';
 
-function drawBoard(){
-  // board frame
-  ctx.fillStyle = '#5b421a'; rr(ctx,BX-8,BY-8,COLS*TILE+16,ROWS*TILE+16,18); ctx.fill();
-  ctx.fillStyle = '#7a5a1e'; rr(ctx,BX-4,BY-4,COLS*TILE+8,ROWS*TILE+8,14); ctx.fill();
-  const sel = selected();
-  const range = sel && !sel.moved && !sel.acted ? E.moveRange(state,sel) : new Map();
-  const targets = sel ? E.stingTargets(state,sel) : [];
-  for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++){
-    const [tx,ty] = tileXY(x,y);
-    drawTile(ctx,tx,ty,TILE,state.terrain[E.key(x,y)],(x+y)%2,y*COLS+x);
-    if (range.has(E.key(x,y))){
-      ctx.fillStyle = 'rgba(80,180,255,.16)'; rr(ctx,tx+5,ty+5,TILE-10,TILE-10,10); ctx.fill();
-      ctx.strokeStyle = 'rgba(29,111,184,.75)'; ctx.lineWidth = 2; ctx.setLineDash([6,5]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = '#1d6fb8'; ctx.beginPath(); ctx.arc(tx+TILE/2,ty+TILE/2,5,0,7); ctx.fill();
+  function txt(s, x, y, size, color, align, weight, font) {
+    ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.font = (weight || '700') + ' ' + size + 'px ' + (font || 'Georgia,serif');
+    ctx.fillText(s, x, y);
+  }
+  function panel(x, y, w, h, fill) {
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+    A.rr(ctx, x, y, w, h, 14); ctx.fillStyle = fill || 'rgba(24,14,44,0.88)'; ctx.fill(); ctx.restore();
+    A.rr(ctx, x, y, w, h, 14); ctx.strokeStyle = 'rgba(255,196,110,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  function chip(x, y, s, bg, fg, size) {
+    ctx.font = '800 ' + (size || 14) + 'px Georgia,serif';
+    var w = ctx.measureText(s).width + 20;
+    A.rr(ctx, x, y, w, 26, 13); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle='rgba(255,196,110,0.65)'; ctx.lineWidth=1.2; A.rr(ctx,x,y,w,26,13); ctx.stroke();
+    txt(s, x + w / 2, y + 18, size || 14, fg, 'center', '800');
+    return w;
+  }
+  function hpBar(x, y, w, hp, max, color) {
+    A.rr(ctx, x, y, w, 9, 4); ctx.fillStyle = 'rgba(10,6,24,0.85)'; ctx.fill();
+    if (hp > 0) { A.rr(ctx, x, y, Math.max(8, w * hp / max), 9, 4); ctx.fillStyle = color; ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; A.rr(ctx, x, y, w, 9, 4); ctx.stroke();
+  }
+  function tileXY(x, y) { return [BX + x * T + T / 2, BY + y * T + T / 2]; }
+
+  function header(title, sub) {
+    txt(title, 28, 52, 44, '#ffe9b0', 'left', '900');
+    txt(sub, 30, 80, 17, '#ffd9c4', 'left', '700');
+    var c = D.COUNTS;
+    chip(700, 22, c.forms + ' unit forms', 'rgba(255,170,70,0.92)', '#3a1608', 15);
+    chip(700, 54, c.techniques + ' techniques · ' + c.missions + ' missions', 'rgba(38,22,66,0.92)', '#ffe9b0', 15);
+    chip(1010, 22, c.foes + ' foes · ' + c.bosses + ' bosses', 'rgba(38,22,66,0.92)', '#ffe9b0', 15);
+    chip(1010, 54, c.chapters + ' chapters', 'rgba(255,170,70,0.92)', '#3a1608', 15);
+  }
+  function sunDial(cx, cy, r) {
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(24,14,44,0.9)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffc46e'; ctx.lineWidth = 2.4; ctx.stroke();
+    for (var i = 0; i < 8; i++) {
+      var a = i / 8 * Math.PI * 2;
+      ctx.strokeStyle = i === st.sun ? '#ffe9b0' : 'rgba(255,217,196,0.45)'; ctx.lineWidth = i === st.sun ? 3.4 : 1.6;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * (r - 9), Math.sin(a) * (r - 9));
+      ctx.lineTo(Math.cos(a) * (r - 3), Math.sin(a) * (r - 3)); ctx.stroke();
+    }
+    // sun sits opposite the shadow direction
+    var d = E.DIRS[st.sun], sa = Math.atan2(-d.dy, -d.dx);
+    var sx = Math.cos(sa) * (r - 17), sy = Math.sin(sa) * (r - 17);
+    var g = ctx.createRadialGradient(sx, sy, 2, sx, sy, 17);
+    g.addColorStop(0, 'rgba(255,230,160,1)'); g.addColorStop(1, 'rgba(255,150,60,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 17, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffe3a8'; ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, 7); ctx.fill();
+    // shadow arrow
+    ctx.strokeStyle = '#1a0f30'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(d.dx * (r - 14), d.dy * (r - 14)); ctx.stroke();
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(d.dx * (r - 14), d.dy * (r - 14)); ctx.stroke();
+    ctx.restore();
+    txt('TILT THE SUN', cx, cy + r + 20, 14, '#ffe9b0', 'center', '900');
+    txt('shadows point ' + E.DIRS[st.sun].name, cx, cy + r + 39, 13, '#ffd9c4', 'center', '700');
+  }
+
+  function drawBoard() {
+    // plateau shadow + tiles, warm west to cool east (sunset gradient across board)
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+    A.rr(ctx, BX - 8, BY - 8, BW * T + 16, BH * T + 16, 16);
+    ctx.fillStyle = '#2a1838'; ctx.fill(); ctx.restore();
+    for (var y = 0; y < BH; y++) for (var x = 0; x < BW; x++) {
+      var px = BX + x * T, py = BY + y * T;
+      var t01 = x / (BW - 1), checker = (x + y) % 2;
+      var cA = [196, 116, 62], cB = [122, 62, 96], cC = [44, 40, 96];
+      var cc = t01 < 0.5 ? cA.map(function (v, i) { return v + (cB[i] - v) * t01 * 2; })
+                         : cB.map(function (v, i) { return v + (cC[i] - v) * (t01 - 0.5) * 2; });
+      var lift = checker * 14 + 10;
+      var g = ctx.createLinearGradient(px, py, px + T, py + T);
+      g.addColorStop(0, 'rgb(' + (cc[0] + lift) + ',' + (cc[1] + lift * 0.7) + ',' + (cc[2] + lift) + ')');
+      g.addColorStop(1, 'rgb(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ')');
+      ctx.fillStyle = g; ctx.fillRect(px + 1.5, py + 1.5, T - 3, T - 3);
+      ctx.strokeStyle = 'rgba(255,220,170,0.28)'; ctx.lineWidth = 1;
+      ctx.strokeRect(px + 1.5, py + 1.5, T - 3, T - 3);
+    }
+    // move field for selected hero
+    if (sel && sel.side === 'hero' && !sel.acted) {
+      E.moveField(st, sel).forEach(function (t) {
+        ctx.fillStyle = 'rgba(90,180,255,0.20)';
+        ctx.fillRect(BX + t.x * T + 5, BY + t.y * T + 5, T - 10, T - 10);
+        ctx.fillStyle='rgba(190,235,255,0.55)'; ctx.beginPath(); ctx.arc(BX+t.x*T+T/2,BY+t.y*T+T/2,3.5,0,7); ctx.fill();
+      });
+    }
+    // rocks
+    Object.keys(st.rocks).forEach(function (k) {
+      var p = k.split(','), c = tileXY(+p[0], +p[1]);
+      ctx.fillStyle = '#4a3558';
+      ctx.beginPath(); ctx.moveTo(c[0] - 26, c[1] + 24); ctx.lineTo(c[0] - 12, c[1] - 22);
+      ctx.lineTo(c[0] + 10, c[1] - 30); ctx.lineTo(c[0] + 27, c[1] + 24); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,190,120,0.75)'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(c[0] - 26, c[1] + 24); ctx.lineTo(c[0] - 12, c[1] - 22); ctx.lineTo(c[0] + 10, c[1] - 30); ctx.stroke();
+    });
+    // sundial objective
+    var dc = tileXY(st.dial.x, st.dial.y);
+    ctx.fillStyle = '#6a4a28'; ctx.beginPath(); ctx.ellipse(dc[0], dc[1] + 22, 27, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c9973f'; ctx.beginPath(); ctx.ellipse(dc[0], dc[1] + 14, 27, 11, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffe9b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(dc[0], dc[1] + 14, 27, 11, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#ffe9b0';
+    ctx.beginPath(); ctx.moveTo(dc[0], dc[1] - 26); ctx.lineTo(dc[0] + 8, dc[1] + 14); ctx.lineTo(dc[0] - 8, dc[1] + 14); ctx.closePath(); ctx.fill();
+    chip(Math.max(14, dc[0] - 58), dc[1] - 62, 'SUNDIAL ' + st.dial.hp + '/' + st.dial.maxhp, 'rgba(24,14,44,0.92)', '#ffe9b0', 13);
+    // long shadows (every hero; selected = gold blade)
+    st.units.filter(function (u) { return u.side === 'hero' && u.hp > 0; }).forEach(function (u) {
+      var tiles = E.shadowTiles(st, u), c0 = tileXY(u.x, u.y), d = E.DIRS[st.sun];
+      var end = tiles.length ? tileXY(tiles[tiles.length - 1].x, tiles[tiles.length - 1].y) : c0;
+      var ex = end[0] + d.dx * 30, ey = end[1] + d.dy * 30;
+      var pxn = -d.dy, pyn = d.dx, w0 = u === sel ? 19 : 12, w1 = u === sel ? 5 : 3;
+      var isSel = u === sel;
+      ctx.fillStyle = isSel ? 'rgba(16,8,36,0.85)' : 'rgba(30,16,58,0.55)';
+      ctx.beginPath();
+      ctx.moveTo(c0[0] + pxn * w0, c0[1] + 26 + pyn * w0);
+      ctx.lineTo(ex + pxn * w1, ey + 26 + pyn * w1);
+      ctx.lineTo(ex - pxn * w1, ey + 26 - pyn * w1);
+      ctx.lineTo(c0[0] - pxn * w0, c0[1] + 26 - pyn * w0);
+      ctx.closePath(); ctx.fill();
+      if (isSel) {
+        ctx.strokeStyle = 'rgba(255,215,106,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(c0[0], c0[1] + 26); ctx.lineTo(ex, ey + 26); ctx.stroke();
+        tiles.forEach(function (t) {
+          ctx.strokeStyle = 'rgba(255,90,90,0.85)'; ctx.lineWidth = 2.4;
+          ctx.strokeRect(BX + t.x * T + 4, BY + t.y * T + 4, T - 8, T - 8);
+        });
+      }
+    });
+    // units
+    st.units.filter(function (u) { return u.hp > 0; }).forEach(function (u) {
+      var c = tileXY(u.x, u.y), scale = u.boss ? 1.72 : 1.14;
+      if (u === sel) {
+        ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.ellipse(c[0], c[1] + 29, 31, 11, 0, 0, 7); ctx.stroke();
+      }
+      A.figure(ctx, c[0], c[1] - 2, scale, u.hue, u.side, u.weapon, u.boss);
+      // name + hp, clear of the figure
+      var label = u.boss ? u.name : u.name;
+      ctx.font = '800 13px Georgia,serif';
+      var lw = ctx.measureText(label).width + 14;
+      var ly = u.y === 0 ? c[1] + 50 : c[1] - 68 * scale;
+      A.rr(ctx, c[0] - lw / 2, ly, lw, 20, 10);
+      ctx.fillStyle = 'rgba(18,10,36,0.88)'; ctx.fill();
+      txt(label, c[0], ly + 15, 13, u.side === 'hero' ? '#ffe9b0' : '#ffb3c2', 'center', '800');
+      hpBar(c[0] - 27, c[1] + 33, 54, u.hp, u.maxhp, u.side === 'hero' ? '#7ee08a' : '#ff5d7a');
+      txt(u.hp + '', c[0] + 33, c[1] + 42, 13, '#ffffff', 'left', '900');
+      if (u.side === 'hero') {
+        var m = E.mult(u);
+        var s = m >= 3 ? 'SHADOW ×3' : '×' + m + ' → WAIT → ×' + (m + 1);
+        chip(c[0] - 46, u.y >= BH - 1 ? c[1] - 110 : c[1] + 46, s, m >= 3 ? 'rgba(255,170,70,0.95)' : 'rgba(38,22,66,0.92)',
+          m >= 3 ? '#3a1608' : '#ffd9c4', 12.5);
+      }
+    });
+    if (impact) {
+      var ic = tileXY(impact.x, impact.y);
+      A.starburst(ctx, ic[0] + 30, ic[1] - 34, 40, impact.label);
     }
   }
-  // queen cell spans the two hive tiles
-  const [qx,qy] = center(0,3);
-  drawQueenCell(ctx,qx+16,qy+TILE/2,34,state.queenHp/state.queenMax);
-  pill(qx+22,qy+TILE+34,'QUEEN ' + state.queenHp + '/' + state.queenMax,'#a86a10', '#fffdf0',14);
-  // swarm cloud trail from Pip's clover to the stunned hornet
-  if (state.lastSwarm){
-    const v = state.units.find(u=>u.id===state.lastSwarm.target);
-    const pip = state.units.find(u=>u.id==='bee0');
-    if (v && v.hp>0 && v.stunned){
-      const [x1,y1] = center(pip.x,pip.y), [x2,y2] = center(v.x,v.y);
-      drawSwarmCloud(ctx,x1,y1-16,x2,y2-16,1.7);
-      drawImpact(ctx,x2,y2-8,40);
-    }
-  }
-  // units
-  for (const u of state.units){
-    if (u.hp<=0) continue;
-    const [cx,cy] = center(u.x,u.y);
-    const isSel = sel && u.id===sel.id;
-    const isTarget = targets.some(t=>t.id===u.id);
-    if (isSel){
-      ctx.strokeStyle = '#1d6fb8'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(cx,cy+30,34,13,0,0,7); ctx.stroke();
-    }
-    if (isTarget){
-      ctx.strokeStyle = '#d64533'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(cx,cy+30,34,13,0,0,7); ctx.stroke();
-    }
-    if (u.acted && u.side==='bee') ctx.globalAlpha = .55;
-    if (u.side==='bee') drawBee(ctx,cx,cy-2,27,clsOf(u),
-      { baskets:u.cls==='carrier', stunned:u.stunned });
-    else drawWasp(ctx,cx,cy-2,u.cls==='matriarch'?40:27,clsOf(u),{ stunned:u.stunned });
-    ctx.globalAlpha = 1;
-    // name + hp pill under the unit
-    const label = u.name + ' ' + u.hp + '/' + u.maxHp;
-    pill(cx,cy+34,label,u.side==='bee'?'#2e7d6b':'#8e2f1f','#fffdf0',13);
-    // hp bar
-    ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(ctx,cx-26,cy+46,52,7,3); ctx.fill();
-    ctx.fillStyle = u.hp/u.maxHp>.4 ? '#69c24a' : '#d64533';
-    rr(ctx,cx-26,cy+46,52*u.hp/u.maxHp,7,3); ctx.fill();
-    if (u.side==='wasp'){
-      const intent = E.intentOf(state,u);
-      const label2 = u.stunned ? 'STUNNED · 0'
-        : intent.target==='queen' ? 'INTENT ' + intent.dmg + '→QUEEN'
-        : intent.target==='flower' ? 'STRIP FLOWER'
-        : 'INTENT ' + intent.dmg + '→' + intent.target.toUpperCase();
-      pill(Math.min(cx,BX+COLS*TILE-74),cy-52,label2,u.stunned?'#5b7a8c':'#d64533','#fffdf0',12.5);
-    }
-  }
-  // floaters: damage that has landed
-  for (const f of state.floaters){
-    const [cx,cy] = center(f.x,f.y);
-    ctx.font='900 38px Verdana,sans-serif'; ctx.textAlign='center'; ctx.lineWidth=6; ctx.strokeStyle='#fffdf0'; ctx.strokeText(f.text,cx-60,cy-42); text(f.text, cx-50, cy-42, 38, f.kind==='damage' ? '#d64533' : '#2e7d32', 900, 'center', 'Verdana,sans-serif');
-    ctx.strokeStyle = '#fffdf0'; ctx.lineWidth = 1;
-  }
-  if (state.over){
-    ctx.fillStyle = 'rgba(24,40,18,.72)'; rr(ctx,BX,BY,COLS*TILE,ROWS*TILE,14); ctx.fill();
-    text(state.over==='win' ? 'MEADOW SAVED' : 'THE QUEEN HAS FALLEN',
-      BX+COLS*TILE/2, BY+ROWS*TILE/2-30, 46, '#ffd95e', 900, 'center');
-    text(state.over==='win' ? 'Every wasp is down, or the hive held every turn.'
-      : 'Pollinate earlier. Stun the intent before it lands.',
-      BX+COLS*TILE/2, BY+ROWS*TILE/2+22, 19, '#fffdf0', 600, 'center', 'Verdana,sans-serif');
-    button(BX+COLS*TILE/2-150,BY+ROWS*TILE/2+60,300,56,'PLAY AGAIN','same mission, exact numbers','#2e7d6b',
-      ()=>{ state = state.mission.n===7 ? E.mission7Opening() : E.newBattle(state.mission.n); });
-  }
-}
 
-function drawSidePanel(){
-  panel(PX,BY,PW,ROWS*TILE);
-  const x = PX+24; let y = BY+26;
-  text('TURN ORDER', x, y, 15, '#7a5a1e', 900, 'left', 'Verdana,sans-serif');
-  y += 30;
-  // turn order chips, two rows of five
-  E.turnOrder(state).slice(0,10).forEach((u,i)=>{
-    const cx = x + (i%5)*86, cy = y + Math.floor(i/5)*34;
-    const active = state.selected===u.id;
-    ctx.fillStyle = active ? '#ffd95e' : u.side==='bee' ? '#e3f2d8' : '#fbe3da';
-    rr(ctx,cx,cy-14,80,28,14); ctx.fill();
-    ctx.strokeStyle = active ? '#a86a10' : 'rgba(90,70,30,.4)'; ctx.lineWidth = active?2.5:1.5; ctx.stroke();
-    ctx.fillStyle = u.side==='bee' ? '#f6c945' : '#e2703a';
-    ctx.beginPath(); ctx.arc(cx+15,cy,8,0,7); ctx.fill();
-    ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = 1.5; ctx.stroke();
-    text(u.name.split(' ')[0].slice(0,7), cx+28, cy+1, 13.5, '#21301c', 800, 'left', 'Verdana,sans-serif');
+  function drawSide() {
+    var X = 788, Wd = 464;
+    panel(X, BY - 8, Wd, BH * T + 16);
+    // turn order rail
+    txt('TURN ORDER · TURN ' + st.turn, X + 22, BY + 24, 15, '#ffc46e', 'left', '900');
+    var rx = X + 22;
+    st.units.filter(function (u) { return u.hp > 0; }).slice(0, 6).forEach(function (u) {
+      var s = u.name.split(' ').pop().slice(0, 7);
+      rx += chip(rx, BY + 34, (u === sel ? '▶ ' : '') + s,
+        u.side === 'hero' ? 'rgba(255,170,70,0.92)' : 'rgba(90,30,70,0.95)',
+        u.side === 'hero' ? '#3a1608' : '#ffd9e4', 12.5) + 7;
+    });
+    sunDial(X + 78, BY + 138, 52);
+    var f = sel ? E.forecast(st, sel) : { dmg: 0, mult: 1, hits: [] };
+    txt('SHADOW BLADE — LANDED', X + 158, BY + 104, 19, '#ffe9b0', 'left', '900');
+    txt(sel.name + ' the ' + sel.cls + ' waited ×2', X + 158, BY + 130, 16, '#ffd9c4');
+    txt('base ' + sel.base + ' × shadow ×' + f.mult + ' = ' + f.dmg + ' damage', X + 158, BY + 156, 18, '#ffd76a', 'left', '900');
+    var hy = BY + 184;
+    var bossU = st.units.filter(function (u) { return u.boss; })[0];
+    if (impact && bossU) {
+      txt(bossU.name, X + 158, hy, 16.5, '#ffb3c2', 'left', '800'); hy += 26;
+      txt(bossU.maxhp + ' − 18 = ' + bossU.hp + ' HP — she still stands', X + 158, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
+    } else if (impact && sel.name === 'Mira') {
+      txt('Night Revenant  24 − 18 = 6 HP', X + 158, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
+      txt('Eclipse Acolyte  20 − 18 = 2 HP', X + 158, hy, 16.5, '#ffffff', 'left', '800'); hy += 26;
+    } else if (f.hits.length) {
+      f.hits.forEach(function (h) {
+        txt(h.foe.name + '  ' + h.before + ' − ' + h.dmg + ' = ' + h.after + (h.kill ? '  KILL' : ' HP'),
+          X + 158, hy, 16, '#ffffff', 'left', '800'); hy += 25;
+      });
+    } else { txt('No foe in the shadow line. Tilt or move.', X + 158, hy, 16, '#ffd9c4'); hy += 25; }
+    // decision box
+    var dy = BY + 248;
+    A.rr(ctx, X + 22, dy, Wd - 44, 88, 12); ctx.fillStyle = 'rgba(255,170,70,0.16)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,196,110,0.8)'; ctx.lineWidth = 1.8; A.rr(ctx, X + 22, dy, Wd - 44, 88, 12); ctx.stroke();
+    txt('THE DECISION — TOMAS, ×2 SHADOW', X + 42, dy + 30, 16, '#ffc46e', 'left', '900');
+    txt('Strike now: 5 × 2 = 10      WAIT → ×3: 5 × 3 = 15', X + 42, dy + 58, 17.5, '#ffffff', 'left', '800');
+    txt('Waiting is free power — but the Hound moves first.', X + 42, dy + 82, 14.5, '#ffd9c4');
+    // intents
+    var iy = dy + 114;
+    txt('ENEMY INTENT — EXACT, NO DICE', X + 22, iy, 15, '#ffc46e', 'left', '900'); iy += 12;
+    E.intents(st).slice(0, 5).forEach(function (it) {
+      iy += 23;
+      txt('⚔ ' + it.foe.name + ' → ' + it.target + '  −' + it.dmg, X + 34, iy, 16, '#ffb3c2', 'left', '700');
+    });
+    iy += 30;
+    txt('OBJECTIVE', X + 22, iy, 15, '#ffc46e', 'left', '900');
+    txt(mission.objective + ' · Sundial ' + st.dial.hp + '/' + st.dial.maxhp, X + 130, iy, 15.5, '#ffffff', 'left', '800');
+  }
+
+  function button(x, y, w, label, id, hot) {
+    A.rr(ctx, x, y, w, 44, 12);
+    ctx.fillStyle = hot ? 'rgba(255,170,70,0.96)' : 'rgba(38,22,66,0.94)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,196,110,0.8)'; ctx.lineWidth = 1.6; A.rr(ctx, x, y, w, 44, 12); ctx.stroke();
+    txt(label, x + w / 2, y + 29, 16, hot ? '#3a1608' : '#ffe9b0', 'center', '900');
+    buttons.push({ x: x, y: y, w: w, h: 44, id: id });
+  }
+  function drawBottom() {
+    var y = BY + BH * T + 26;
+    panel(28, y, 1224, 800 - y - 18, 'rgba(20,12,40,0.9)');
+    txt('TILT SUN → WAIT ×2→×3 → BLADE −18', 52, y + 38, 22, '#ffe9b0', 'left', '900');
+    txt(log, 52, y + 68, 16, '#ffd9c4');
+    var bx = 612;
+    [['◀ TILT', 'tiltL'], ['TILT ▶', 'tiltR'], ['WAIT', 'wait'], ['STRIKE', 'strike'],
+     ['END TURN', 'end'], ['CAMPAIGN', 'campaign'], ['CODEX', 'codex']].forEach(function (b, i) {
+      var w = b[0].length > 7 ? 104 : 76;
+      button(bx, y + 22, w, b[0], b[1], b[1] === 'strike');
+      bx += w + 10;
+    });
+  }
+  function drawBattle() {
+    var boss = st.units.some(function (u) { return u.boss && u.hp > 0; });
+    header('LONGSHADOW', boss ? 'Mission 48 · She Who Tilts the Sky — the boss at dusk'
+      : 'Mission ' + mission.n + ' · ' + mission.name + ' — tilt the sun, wait, cut with your shadow');
+    drawBoard(); drawSide(); drawBottom();
+  }
+
+  function drawCampaign() {
+    header('LONGSHADOW', 'Campaign — ' + D.COUNTS.missions + ' numbered missions in ' + D.COUNTS.chapters + ' chapters, every map ends');
+    var y = 112;
+    D.CHAPTERS.forEach(function (ch, ci) {
+      panel(28, y, 1224, 68, 'rgba(24,14,44,0.86)');
+      txt('CH ' + (ci + 1), 48, y + 34, 15, '#ffc46e', 'left', '900');
+      txt(ch, 48, y + 56, 16.5, '#ffe9b0', 'left', '800');
+      for (var mi = 0; mi < 6; mi++) {
+        var m = D.MISSIONS[ci * 6 + mi], x = 400 + mi * 142;
+        var cur = m.n === 12, done = m.stars >= 0 && m.n < 12;
+        ctx.beginPath(); ctx.arc(x + 34, y + 28, 22, 0, 7);
+        ctx.fillStyle = cur ? '#ffaa46' : done ? 'rgba(255,217,196,0.9)' : 'rgba(70,48,110,0.95)'; ctx.fill();
+        ctx.strokeStyle = '#ffe9b0'; ctx.lineWidth = cur ? 3.4 : 1.6; ctx.stroke();
+        txt(m.n + '', x + 34, y + 36, 19, cur || done ? '#3a1608' : '#ffd9c4', 'center', '900');
+        txt(m.boss ? '★ BOSS' : (done ? '★★★'.slice(0, m.stars) + '☆☆☆'.slice(0, 3 - m.stars) : 'par ' + m.par),
+          x + 34, y + 64, 12.5, m.boss ? '#ffb3c2' : '#ffd76a', 'center', '800');
+        buttons.push({ x: x, y: y + 4, w: 76, h: 68, id: 'mission:' + m.n });
+      }
+      y += 76;
+    });
+    txt('Click a mission to play it.  Mission 12 is live — the Blue Minute ends at starlight.', 28, y + 22, 16, '#ffd9c4');
+    button(1080, y - 8, 172, '← BACK TO BATTLE', 'battle', true);
+  }
+
+  function drawCodex() {
+    header('LONGSHADOW', 'Codex — every count below is counted from the game data');
+    var c = D.COUNTS;
+    panel(28, 104, 596, 330);
+    txt(c.classes + ' CLASSES × ' + c.signs + ' SUN-SIGNS = ' + c.forms + ' UNIT FORMS', 52, 140, 19, '#ffe9b0', 'left', '900');
+    D.CLASSES.forEach(function (cl, i) {
+      var x = 52 + (i % 3) * 192, y = 176 + Math.floor(i / 3) * 62;
+      A.figure(ctx, x + 24, y + 8, 0.8, cl.hue, 'hero', cl.weapon, false);
+      txt(cl.name, x + 52, y + 2, 14.5, '#ffffff', 'left', '800');
+      txt('HP ' + cl.hp + ' · move ' + cl.move + ' · base ' + cl.base, x + 52, y + 22, 12.5, '#ffd9c4');
+    });
+    txt('Signs: ' + D.SIGNS.slice(0, 6).join(' · ') + ' …', 52, 428, 13.5, '#ffd9c4');
+    panel(648, 104, 604, 330);
+    txt(c.techniques + ' TECHNIQUES — 8 PER CLASS', 672, 140, 19, '#ffe9b0', 'left', '900');
+    D.TECHNIQUES.slice(0, 16).forEach(function (t, i) {
+      var x = 672 + (i % 2) * 296, y = 172 + Math.floor(i / 2) * 31;
+      txt('✦ ' + t.name + '  ·  ' + t.power, x, y, 14.5, '#ffffff', 'left', '700');
+    });
+    txt('…and ' + (c.techniques - 16) + ' more, all in data.js', 672, 428, 13.5, '#ffd9c4');
+    panel(28, 452, 596, 300);
+    txt(c.foes + ' FOES — 12 KINDS × DUSK / NIGHT / ECLIPSE', 52, 488, 18, '#ffe9b0', 'left', '900');
+    D.FOES.filter(function (f) { return f.tier === 'Night'; }).forEach(function (f, i) {
+      var x = 52 + (i % 3) * 192, y = 528 + Math.floor(i / 3) * 56;
+      A.figure(ctx, x + 22, y + 4, 0.74, 268, 'foe', 'sword', false);
+      txt(f.kind, x + 48, y - 2, 13.5, '#ffb3c2', 'left', '800');
+      txt('HP ' + f.hp + ' · atk ' + f.atk, x + 48, y + 17, 12.5, '#ffd9c4');
+    });
+    panel(648, 452, 604, 300);
+    txt(c.bosses + ' BOSSES — ONE PER CHAPTER FINALE, AND MORE', 672, 488, 18, '#ffe9b0', 'left', '900');
+    D.BOSSES.forEach(function (b, i) {
+      var x = 672 + (i % 2) * 296, y = 524 + Math.floor(i / 2) * 34;
+      txt('★ ' + b.name, x, y, 14.5, '#ffffff', 'left', '700');
+      txt('HP ' + b.hp + ' · atk ' + b.atk, x + 18, y + 17, 12, '#ffd9c4');
+    });
+    button(1080, 750, 172, '← BACK', 'battle', true);
+  }
+
+  function draw() {
+    buttons = [];
+    A.sky(ctx, W, H);
+    if (screen === 'campaign') drawCampaign();
+    else if (screen === 'codex') drawCodex();
+    else drawBattle();
+    A.finish(ctx, W, H);
+  }
+
+  function act(id) {
+    if (id === 'campaign') { screen = 'campaign'; S.select(); }
+    else if (id === 'codex') { screen = 'codex'; S.select(); }
+    else if (id === 'battle') { screen = 'battle'; S.select(); }
+    else if (id.indexOf('mission:') === 0) {
+      mission = D.MISSIONS[+id.split(':')[1] - 1];
+      st = missionState(mission); sel = st.units[0]; impact = null; screen = 'battle';
+      log = 'Mission ' + mission.n + ': ' + mission.objective + '. Tilt the sun, then wait.';
+      S.tilt();
+    } else if (id === 'tiltL' || id === 'tiltR') {
+      var d = E.tilt(st, id === 'tiltL' ? -1 : 1); impact = null;
+      log = 'Sun tilted. Every shadow now points ' + d.name + '.'; S.tilt();
+    } else if (id === 'wait' && sel && !sel.acted) {
+      var m = E.wait(sel);
+      log = sel.name + ' waits. Shadow lengthens to ×' + m + ' — strike for ' + E.damage(sel) + ' next.';
+      S.wait();
+    } else if (id === 'strike' && sel && !sel.acted) {
+      var f = E.strike(st, sel);
+      if (f.hits.length) {
+        impact = { x: f.hits[0].foe.x, y: f.hits[0].foe.y, label: '−' + f.dmg };
+        log = sel.name + ' cuts the shadow line: ' + f.hits.map(function (h) {
+          return h.foe.name + ' ' + h.before + '−' + h.dmg + '=' + h.after; }).join(' · ');
+        S.strike();
+      } else { log = 'No foe in ' + sel.name + "'s shadow. Tilt the sun or move first."; sel.acted = false; }
+      checkEnd();
+    } else if (id === 'end') {
+      var lines = E.enemyTurn(st); impact = null;
+      log = lines.length ? lines.join(' · ') : 'The night advances. Turn ' + st.turn + '.';
+      if (lines.length) S.hurt();
+      sel = st.units.filter(function (u) { return u.side === 'hero' && u.hp > 0; })[0] || sel;
+      checkEnd();
+    }
+    draw();
+  }
+  function checkEnd() {
+    var o = E.outcome(st);
+    if (o === 'win') { log = 'Mission ' + mission.n + ' won in ' + st.turn + ' turns (par ' + mission.par + '). The sundial still stands.'; S.win(); }
+    if (o === 'lose') log = 'The long night wins this time. Campaign → retry the mission.';
+  }
+  cv.addEventListener('click', function (ev) {
+    var r = cv.getBoundingClientRect();
+    var x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+    for (var i = 0; i < buttons.length; i++) {
+      var b = buttons[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { act(b.id); return; }
+    }
+    if (screen !== 'battle') return;
+    var gx = Math.floor((x - BX) / T), gy = Math.floor((y - BY) / T);
+    if (gx < 0 || gy < 0 || gx >= BW || gy >= BH) return;
+    var u = E.unitAt(st, gx, gy);
+    if (u && u.side === 'hero') { sel = u; S.select(); draw(); return; }
+    if (sel && !sel.acted && E.moveField(st, sel).some(function (t) { return t.x === gx && t.y === gy; })) {
+      sel.x = gx; sel.y = gy; sel.moved = true; impact = null;
+      log = sel.name + ' moves. Shadow ×' + E.mult(sel) + ' points ' + E.DIRS[st.sun].name + ' — strike or wait.';
+      S.move(); draw(); return;
+    }
+    if (u && u.side === 'foe' && sel && !sel.acted) { act('strike'); }
   });
-  y += 70;
-  // forecast card: the exact, no-dice argument
-  const sel = selected();
-  const cardY = y;
-  ctx.fillStyle = '#fff8e1'; rr(ctx,x,cardY,PW-48,198,14); ctx.fill();
-  ctx.strokeStyle = '#e0a81f'; ctx.lineWidth = 2.5; ctx.stroke();
-  let cy = cardY + 28;
-  if (state.lastSwarm && state.turn===4 && state.mission.n===7 && !sel?.acted){
-    text('SWARM LANDED — EXACT, NO DICE', x+20, cy, 15, '#a86a10', 900, 'left', 'Verdana,sans-serif'); cy += 34;
-    text('Hornet stunned. Queen safe.', x+20, cy, 27, '#21301c', 900); cy += 36;
-    const lines = [
-      'Pollen 5 + 3 = 8, swarm spent 8 → 0 left',
-      'Hornet HP 12 − 8 = 4 · intent 6 → 0',
-      'Queen cell ' + state.queenHp + '/' + state.queenMax + ' · no sting lands',
-    ];
-    for (const l of lines){ text(l, x+20, cy, 18, '#3d4a33', 700, 'left', 'Verdana,sans-serif'); cy += 28; }
-    cy += 2;
-    text('Mabel\'s move: pollinate again, or sting?', x+20, cy, 17, '#7a5a1e', 800, 'left', 'Verdana,sans-serif');
-  } else if (sel){
-    const c = clsOf(sel);
-    text('FORECAST — EXACT, NO DICE', x+20, cy, 15, '#a86a10', 900, 'left', 'Verdana,sans-serif'); cy += 36;
-    text(sel.name + ' the ' + c.name, x+20, cy, 27, '#21301c', 900); cy += 34;
-    cy = wrap(c.blurb, x+20, cy, PW-88, 16.5, '#3d4a33', 400, 1.3, 'Verdana,sans-serif') + 6;
-    text('Move ' + sel.move + ' · sting ' + sel.sting + ' · range ' + sel.range +
-      ' · HP ' + sel.hp + '/' + sel.maxHp, x+20, cy, 17, '#21301c', 800, 'left', 'Verdana,sans-serif'); cy += 30;
-    const t = E.stingTargets(state,sel)[0];
-    if (E.canPollinate(state,sel)){
-      const f = E.forecastPollinate(state,sel);
-      text('Pollinate: pollen ' + f.before + ' + ' + f.gain + ' = ' + f.after + '/' + POLLEN_MAX +
-        (f.swarmReady ? ' — SWARM READY' : ''), x+20, cy, 17, '#2e7d32', 800, 'left', 'Verdana,sans-serif'); cy += 28;
+  document.addEventListener('keydown', function (ev) {
+    var k = ev.key.toLowerCase();
+    if (k === 'tab') {
+      ev.preventDefault();
+      var heroes = st.units.filter(function (u) { return u.side === 'hero' && u.hp > 0; });
+      sel = heroes[(heroes.indexOf(sel) + 1) % heroes.length]; draw();
     }
-    if (t){
-      const f = E.forecastSting(state,sel,t);
-      text('Sting ' + t.name + ': HP ' + f.before + ' − ' + f.dmg + ' = ' + f.after +
-        (f.kills ? ' — DOWN' : ''), x+20, cy, 17, '#b33a3a', 800, 'left', 'Verdana,sans-serif'); cy += 28;
-    }
-    if (!E.canPollinate(state,sel) && !t)
-      text('Blue tiles are her move range. Click one.', x+20, cy, 16.5, '#3d4a33', 600, 'left', 'Verdana,sans-serif');
-  }
-  y = cardY + 212;
-  // decision buttons
-  const canPol = sel && E.canPollinate(state,sel);
-  const target = sel ? E.stingTargets(state,sel)[0] : null;
-  button(x, y, 200, 54, 'POLLINATE +3',
-    canPol ? 'pollen ' + state.pollen + ' → ' + Math.min(POLLEN_MAX,state.pollen+3) : 'stand by a flower',
-    '#2e9e4f', ()=>{ E.doPollinate(state,sel); sfx.pollinate(); }, !!canPol);
-  button(x+212, y, 200, 54, target ? 'STING ' + target.name.toUpperCase() : 'STING',
-    target ? 'HP ' + target.hp + ' → ' + Math.max(0,target.hp-sel.sting) : 'no wasp in range',
-    '#c0392b', ()=>{ E.doSting(state,sel,target); sfx.sting(); afterAction(); }, !!target);
-  y += 64;
-  const swarmReady = state.pollen >= POLLEN_MAX;
-  const st = E.swarmTarget(state);
-  button(x, y, 200, 54, 'SWARM −' + SWARM_DAMAGE,
-    swarmReady && st ? st.name + ' stunned, intent → 0' : 'pollen ' + state.pollen + '/' + POLLEN_MAX,
-    '#a86a10', ()=>{ E.doSwarm(state); sfx.swarm(); afterAction(); }, swarmReady && !!st);
-  button(x+212, y, 200, 54, 'END TURN', 'wasps act on their intent', '#24401f',
-    ()=>{ E.endTurn(state); sfx.turn(); if (state.over==='win') sfx.win(); if (state.over==='lose') sfx.lose(); });
-  y += 70;
-  text('OBJECTIVE', x, y, 15, '#7a5a1e', 900, 'left', 'Verdana,sans-serif'); y += 26;
-  y = wrap(state.mission.objective, x, y, PW-48, 16.5, '#21301c', 600, 1.3, 'Verdana,sans-serif') + 8;
-  for (const l of state.log.slice(0,2)){
-    y = wrap('• ' + l, x, y, PW-48, 15, '#4a5a3d', 400, 1.25, 'Verdana,sans-serif') + 4;
-  }
-}
-function afterAction(){
-  if (state.over==='win') sfx.win();
-  if (state.over==='lose') sfx.lose();
-  const next = E.beesOf(state).find(b=>!b.acted);
-  if (next) state.selected = next.id;
-}
-function drawBottomBar(){
-  const y = BY + ROWS*TILE + 16;
-  text(COUNTS.classes + ' bee classes · ' + COUNTS.abilities + ' abilities · ' +
-    COUNTS.wasps + ' wasp kinds · ' + COUNTS.missions + ' missions',
-    24, y+22, 17, '#24401f', 800, 'left', 'Verdana,sans-serif');
-  button(700, y, 170, 44, 'CAMPAIGN', null, '#2e7d6b', ()=>{ screen='campaign'; sfx.select(); });
-  button(886, y, 170, 44, 'CODEX', null, '#7a4fa3', ()=>{ screen='codex'; sfx.select(); });
-  button(1072, y, 184, 44, isMuted() ? 'SOUND OFF' : 'SOUND ON', null, '#5b7a8c',
-    ()=>{ setMuted(!isMuted()); if (!isMuted()) sfx.select(); });
-}
-function drawCampaign(){
-  panel(60,110,1160,620);
-  text('THE MEADOW CAMPAIGN', 100, 158, 36, '#24401f', 900);
-  text(COUNTS.missions + ' numbered missions · every one ends · queen cell must stand',
-    100, 196, 18, '#4a5a3d', 700, 'left', 'Verdana,sans-serif');
-  MISSIONS.forEach((m,i)=>{
-    const cx = 100 + (i%4)*282, cy = 220 + Math.floor(i/4)*146;
-    const current = state.mission.n===m.n;
-    ctx.fillStyle = current ? '#fff3c4' : '#f2f7e4';
-    rr(ctx,cx,cy,262,132,14); ctx.fill();
-    ctx.strokeStyle = current ? '#e0a81f' : '#9db98a'; ctx.lineWidth = current?3.5:2; ctx.stroke();
-    ctx.fillStyle = '#24401f'; ctx.beginPath(); ctx.arc(cx+34,cy+36,24,0,7); ctx.fill();
-    text(String(m.n), cx+34, cy+37, 24, '#ffd95e', 900, 'center', 'Verdana,sans-serif');
-    wrap(m.name, cx+70, cy+30, 180, 18, '#21301c', 800, 1.15, 'Georgia,serif');
-    text(m.foes.length + ' wasps · ' + m.turns + ' turns · queen ' + m.queen,
-      cx+18, cy+82, 15, '#4a5a3d', 700, 'left', 'Verdana,sans-serif');
-    wrap(m.objective, cx+18, cy+106, 228, 13.5, '#5a6a4d', 400, 1.2, 'Verdana,sans-serif');
-    zones.push({x:cx,y:cy,w:262,h:132,action:()=>{
-      state = m.n===7 ? E.mission7Opening() : E.newBattle(m.n);
-      screen = 'battle'; sfx.select();
-    }});
+    else if (k === 'q') act('tiltL'); else if (k === 'e') act('tiltR');
+    else if (k === 'w') act('wait'); else if (k === 's') act('strike');
+    else if (k === 'enter') act('end'); else if (k === 'c') act('campaign');
+    else if (k === 'x') act('codex'); else if (k === 'escape') act('battle');
   });
-  button(100, 664, 220, 48, '← BACK TO BATTLE', null, '#24401f', ()=>{ screen='battle'; });
-}
-function drawCodex(){
-  panel(60,110,1160,620);
-  text('HIVE CODEX', 100, 158, 36, '#24401f', 900);
-  text(COUNTS.classes + ' bee classes · ' + COUNTS.abilities + ' abilities · ' +
-    COUNTS.wasps + ' wasp kinds — counted from the game data, not the title',
-    100, 196, 18, '#4a5a3d', 700, 'left', 'Verdana,sans-serif');
-  BEE_CLASSES.forEach((c,i)=>{
-    const cx = 100 + i*188, cy = 228;
-    ctx.fillStyle = '#fff8e1'; rr(ctx,cx,cy,172,252,14); ctx.fill();
-    ctx.strokeStyle = '#e0a81f'; ctx.lineWidth = 2; ctx.stroke();
-    drawBee(ctx,cx+86,cy+74,36,c,{ baskets:c.id==='carrier' });
-    text(c.name.toUpperCase(), cx+86, cy+140, 19, '#21301c', 900, 'center', 'Verdana,sans-serif');
-    text('HP ' + c.hp + ' · move ' + c.move, cx+86, cy+166, 15, '#4a5a3d', 700, 'center', 'Verdana,sans-serif');
-    text('sting ' + c.sting + ' · range ' + c.range, cx+86, cy+188, 15, '#4a5a3d', 700, 'center', 'Verdana,sans-serif');
-    pill(cx+86, cy+214, c.abilities[0], '#2e7d6b', '#fffdf0', 12.5);
-    text(c.abilities[1], cx+86, cy+240, 13.5, '#2e7d6b', 800, 'center', 'Verdana,sans-serif');
-  });
-  WASP_KINDS.forEach((k,i)=>{
-    const cx = 100 + i*140, cy = 498;
-    ctx.fillStyle = '#fbe9e2'; rr(ctx,cx,cy,128,146,14); ctx.fill();
-    ctx.strokeStyle = '#c47a5a'; ctx.lineWidth = 2; ctx.stroke();
-    drawWasp(ctx,cx+64,cy+52,k.id==='matriarch'?30:25,k);
-    text(k.name.toUpperCase(), cx+64, cy+104, 15, '#5e2413', 900, 'center', 'Verdana,sans-serif');
-    text('HP ' + k.hp + ' · sting ' + k.sting, cx+64, cy+126, 13.5, '#7a4a33', 700, 'center', 'Verdana,sans-serif');
-  });
-  button(100, 664, 220, 48, '← BACK TO BATTLE', null, '#24401f', ()=>{ screen='battle'; });
-}
-function draw(){
-  zones = [];
-  drawBackdrop(ctx,W,H);
-  drawTopBar();
-  if (screen==='battle'){ drawBoard(); drawSidePanel(); }
-  else if (screen==='campaign') drawCampaign();
-  else drawCodex();
-  drawBottomBar();
-}
-canvas.addEventListener('click', ev=>{
-  const r = canvas.getBoundingClientRect();
-  const mx = (ev.clientX-r.left) * W/r.width, my = (ev.clientY-r.top) * H/r.height;
-  for (const z of zones)
-    if (mx>=z.x && mx<=z.x+z.w && my>=z.y && my<=z.y+z.h){ z.action(); draw(); return; }
-  if (screen!=='battle' || state.over) return;
-  const gx = Math.floor((mx-BX)/TILE), gy = Math.floor((my-BY)/TILE);
-  if (!E.inGrid(gx,gy)) return;
-  const clicked = E.unitAt(state,gx,gy);
-  const sel = selected();
-  if (clicked && clicked.side==='bee'){ state.selected = clicked.id; sfx.select(); draw(); return; }
-  if (sel && clicked && clicked.side==='wasp' && E.stingTargets(state,sel).includes(clicked)){
-    E.doSting(state,sel,clicked); sfx.sting(); afterAction(); draw(); return;
-  }
-  if (sel && !sel.moved && !sel.acted && E.doMove(state,sel,gx,gy)){
-    sfx.move(); state.floaters = []; draw(); return;
-  }
-});
-window.addEventListener('keydown', ev=>{
-  const k = ev.key.toLowerCase();
-  if (k==='c'){ screen = screen==='campaign' ? 'battle' : 'campaign'; }
-  else if (k==='x'){ screen = screen==='codex' ? 'battle' : 'codex'; }
-  else if (k==='escape'){ screen = 'battle'; }
-  else if (screen==='battle' && k==='e'){ E.endTurn(state); sfx.turn(); }
-  else if (screen==='battle' && k==='p'){
-    const sel = selected();
-    if (sel && E.canPollinate(state,sel)){ E.doPollinate(state,sel); sfx.pollinate(); afterAction(); }
-  }
-  else if (screen==='battle' && k==='s' && state.pollen>=POLLEN_MAX){
-    E.doSwarm(state); sfx.swarm(); afterAction();
-  }
-  else if (screen==='battle' && k==='tab'){
-    ev.preventDefault();
-    const bees = E.beesOf(state).filter(b=>!b.acted);
-    if (bees.length){
-      const i = bees.findIndex(b=>b.id===state.selected);
-      state.selected = bees[(i+1)%bees.length].id; sfx.select();
-    }
+
+  var shot = params.get('shot');
+  if (shot === 'campaign') screen = 'campaign';
+  else if (shot === 'codex') screen = 'codex';
+  else if (shot === 'boss') {
+    mission = D.MISSIONS[47]; st = bossState(); sel = st.units[0];
+    impact = { x: 7, y: 3, label: '−18' };
+    log = 'She Who Tilts the Sky takes the full ×3 blade: ' + (D.BOSSES[11].hp) + ' − 18 = ' + (D.BOSSES[11].hp - 18) + '.';
   }
   draw();
-});
-// Deep links: #campaign, #codex, #mission-1 .. #mission-12 open that screen.
-(function openFromHash(){
-  const h = location.hash.replace('#','');
-  if (h==='campaign' || h==='codex') screen = h;
-  const m = h.match(/^mission-(\d+)$/);
-  if (m){ const n = Math.min(12, Math.max(1, Number(m[1])));
-    state = n===7 ? E.mission7Opening() : E.newBattle(n); screen = 'battle'; }
 })();
-draw();

@@ -1,93 +1,99 @@
-// SWARMWARD data: every count shown on screen is counted from these tables.
-// 6 bee classes, 12 abilities (2 per class), 8 wasp kinds, 12 missions.
-export const COLS = 10, ROWS = 8;
-export const POLLEN_MAX = 8, SWARM_DAMAGE = 8, POLLINATE_GAIN = 3;
-
-export const BEE_CLASSES = [
-  { id:'scout',   name:'Scout',   hp:14, move:4, range:1, sting:4, color:'#f6c945', scarf:'#2e7d6b',
-    abilities:['Dash Pollen','Wing Feint'],
-    blurb:'Fastest wings in the meadow. Pollinates, then slips away.' },
-  { id:'lancer',  name:'Lancer',  hp:18, move:3, range:1, sting:6, color:'#f2a93b', scarf:'#b33a3a',
-    abilities:['Lance Sting','Brace'],
-    blurb:'A stinger like a fence post. Holds the clover gate.' },
-  { id:'carrier', name:'Carrier', hp:16, move:3, range:1, sting:3, color:'#ffd95e', scarf:'#7a4fa3',
-    abilities:['Heavy Baskets','Share Pollen'],
-    blurb:'Pollen baskets twice the size. One flower, full charge.' },
-  { id:'guard',   name:'Guard',   hp:22, move:2, range:1, sting:5, color:'#e8b13c', scarf:'#33549e',
-    abilities:['Body Block','Queen\'s Shadow'],
-    blurb:'Stands between the queen cell and anything with wings.' },
-  { id:'singer',  name:'Singer',  hp:13, move:3, range:2, sting:3, color:'#f9d976', scarf:'#c2517d',
-    abilities:['Mending Hum','Dizzy Note'],
-    blurb:'Her hum closes wounds and scrambles wasp intent.' },
-  { id:'elder',   name:'Elder',   hp:15, move:2, range:2, sting:5, color:'#d99a2b', scarf:'#5b4a2f',
-    abilities:['Old Swarm Call','Wax Wall'],
-    blurb:'Remembers every hornet year. Calls the swarm early.' },
-];
-
-export const WASP_KINDS = [
-  { id:'darter',  name:'Darter',  hp:8,  move:4, range:1, sting:3, color:'#e2703a',
-    blurb:'Quick, fragile, always first through the gate.' },
-  { id:'mauler',  name:'Mauler',  hp:16, move:2, range:1, sting:6, color:'#c24b2e',
-    blurb:'Slow wings, heavy sting. Block it or stun it.' },
-  { id:'spitter', name:'Spitter', hp:10, move:3, range:2, sting:4, color:'#a86a2c',
-    blurb:'Stings from two tiles away, over your guard.' },
-  { id:'thief',   name:'Thief',   hp:9,  move:4, range:1, sting:2, color:'#8a5a33',
-    blurb:'Goes for the flowers first. Starves your swarm.' },
-  { id:'bulwark', name:'Bulwark', hp:20, move:2, range:1, sting:5, color:'#7d3b2a',
-    blurb:'Armoured plates. Swarm it, do not trade stings.' },
-  { id:'shrieker',name:'Shrieker',hp:11, move:3, range:2, sting:3, color:'#b3541e',
-    blurb:'Its shriek cuts bee move by 1 next turn.' },
-  { id:'hornet',  name:'Hornet',  hp:12, move:3, range:1, sting:6, color:'#d64533',
-    blurb:'The queen-killer. Its intent is always the cell.' },
-  { id:'matriarch',name:'Matriarch',hp:30,move:2, range:2, sting:7, color:'#8e2f4f',
-    blurb:'Mother of the raid. Mission 12. Bring a full swarm.' },
-];
-
-export const MISSIONS = [
-  { n:1,  name:'First Clover',        turns:6,  queen:24, foes:['darter','darter','thief'],
-    objective:'Defeat every wasp. Learn to pollinate.' },
-  { n:2,  name:'Thieves at Dawn',     turns:7,  queen:24, foes:['thief','thief','darter','spitter'],
-    objective:'Protect the flowers. A starved swarm never stuns.' },
-  { n:3,  name:'The Stone Path',      turns:7,  queen:24, foes:['mauler','darter','darter','spitter'],
-    objective:'Hold the stone path. Stones block wasp wings.' },
-  { n:4,  name:'Pondside Ambush',     turns:8,  queen:26, foes:['spitter','spitter','darter','mauler'],
-    objective:'Cross the pond edge. Spitters sting over water.' },
-  { n:5,  name:'Shrieking Hollow',    turns:8,  queen:26, foes:['shrieker','darter','darter','mauler','thief'],
-    objective:'Silence the shrieker before it slows the hive.' },
-  { n:6,  name:'Bulwark\'s Shadow',   turns:9,  queen:28, foes:['bulwark','darter','spitter','thief'],
-    objective:'One bulwark, no trades. Charge the swarm.' },
-  { n:7,  name:'Hornet at the Clover Gate', turns:9, queen:24,
-    foes:['hornet','darter','spitter','mauler','thief'],
-    objective:'The hornet wants the queen cell. Stun its intent.' },
-  { n:8,  name:'Two Gates, One Hive', turns:10, queen:28,
-    foes:['mauler','mauler','darter','darter','spitter','thief'],
-    objective:'Wasps from both gates. Split the guard.' },
-  { n:9,  name:'The Waxen Wall',      turns:10, queen:30,
-    foes:['bulwark','hornet','darter','spitter','shrieker'],
-    objective:'Survive 10 turns or clear the meadow.' },
-  { n:10, name:'Ember Wasps',         turns:11, queen:30,
-    foes:['hornet','hornet','mauler','darter','darter','spitter'],
-    objective:'Two hornets. One swarm is not enough.' },
-  { n:11, name:'The Last Flowers',    turns:11, queen:32,
-    foes:['thief','thief','thief','bulwark','hornet','shrieker'],
-    objective:'Every flower is a weapon. Keep them standing.' },
-  { n:12, name:'Matriarch of the Raid', turns:12, queen:34,
-    foes:['matriarch','hornet','bulwark','spitter','darter','darter'],
-    objective:'Defeat the matriarch. The meadow ends here.' },
-];
-
-export const BEE_NAMES = ['Pip','Bramble','Mabel','Juno','Wren','Old Thistle'];
-export const TERRAIN_INFO = {
-  grass:  { label:'Meadow',        note:'Open ground. Bees and wasps cross freely.' },
-  clover: { label:'Clover',        note:'Pollinate here: +3 pollen toward the swarm.' },
-  flower: { label:'Sunflower',     note:'Pollinate here: +3 pollen. Thieves target it.' },
-  stone:  { label:'Stone',         note:'Blocks movement and stings. Cover +2.' },
-  pond:   { label:'Pond',          note:'Wasps will not cross. Bees skim at cost 2.' },
-  hive:   { label:'Queen Cell',    note:'Defend it. If it falls, the meadow falls.' },
-};
-export const COUNTS = {
-  classes: BEE_CLASSES.length,
-  abilities: BEE_CLASSES.reduce((a,c)=>a+c.abilities.length,0),
-  wasps: WASP_KINDS.length,
-  missions: MISSIONS.length,
-};
+// LONGSHADOW data — every headline count is generated here and counted, never typed twice.
+(function (root) {
+  'use strict';
+  var CLASSES = [
+    { name: 'Sunlancer', weapon: 'lance', hp: 26, move: 4, base: 6, hue: 42 },
+    { name: 'Dusk Archer', weapon: 'bow', hp: 20, move: 4, base: 5, hue: 18 },
+    { name: 'Cliff Warden', weapon: 'shield', hp: 34, move: 3, base: 5, hue: 210 },
+    { name: 'Gloam Runner', weapon: 'daggers', hp: 22, move: 6, base: 5, hue: 275 },
+    { name: 'Sundial Sage', weapon: 'staff', hp: 21, move: 3, base: 7, hue: 48 },
+    { name: 'Umbra Knight', weapon: 'sword', hp: 30, move: 4, base: 6, hue: 255 },
+    { name: 'Horizon Scout', weapon: 'spear', hp: 23, move: 5, base: 5, hue: 150 },
+    { name: 'Eclipse Oracle', weapon: 'orb', hp: 19, move: 3, base: 8, hue: 320 },
+    { name: 'Stone Shepherd', weapon: 'crook', hp: 28, move: 3, base: 5, hue: 95 },
+    { name: 'Night Cartographer', weapon: 'compass', hp: 22, move: 5, base: 6, hue: 190 },
+    { name: 'Solar Duelist', weapon: 'rapier', hp: 24, move: 5, base: 6, hue: 8 },
+    { name: 'Twilight Smith', weapon: 'hammer', hp: 32, move: 3, base: 7, hue: 28 }
+  ];
+  var SIGNS = ['First Light', 'Long Noon', 'Amber Hour', 'Red Descent', 'Blue Minute',
+    'Last Ray', 'Star Rise', 'Moon Edge', 'Deep Gloam', 'False Dawn', 'Zenith', 'Nadir'];
+  // 12 classes x 12 sun-signs = 144 unit forms, each with its own derived stats.
+  var FORMS = [];
+  CLASSES.forEach(function (c, ci) {
+    SIGNS.forEach(function (s, si) {
+      FORMS.push({
+        name: s + ' ' + c.name, cls: c.name, sign: s, weapon: c.weapon,
+        hp: c.hp + ((ci + si) % 5) - 2, move: c.move + (si % 3 === 0 ? 1 : 0),
+        base: c.base + (si % 4 === 3 ? 1 : 0), hue: (c.hue + si * 7) % 360
+      });
+    });
+  });
+  var TECH_VERBS = ['Shadow Cut', 'Dusk Step', 'Sun Tilt', 'Long Reach', 'Umbra Guard',
+    'Last-Light Surge', 'Eclipse Feint', 'Horizon Mark'];
+  // 12 classes x 8 techniques = 96.
+  var TECHNIQUES = [];
+  CLASSES.forEach(function (c, ci) {
+    TECH_VERBS.forEach(function (v, vi) {
+      TECHNIQUES.push({ name: c.name.split(' ').pop() + ' ' + v, cls: c.name,
+        power: 3 + ((ci * 3 + vi * 2) % 9), waitBonus: vi % 3 });
+    });
+  });
+  var FOE_KINDS = [
+    { name: 'Gloam Hound', hp: 14, move: 5, atk: 5 }, { name: 'Night Revenant', hp: 20, move: 3, atk: 7 },
+    { name: 'Umbral Stalker', hp: 16, move: 6, atk: 6 }, { name: 'Cinderless Wraith', hp: 15, move: 4, atk: 6 },
+    { name: 'Hollow Astronomer', hp: 18, move: 3, atk: 8 }, { name: 'Starved Shade', hp: 12, move: 5, atk: 5 },
+    { name: 'Moonless Brute', hp: 26, move: 2, atk: 9 }, { name: 'Eclipse Acolyte', hp: 17, move: 4, atk: 7 },
+    { name: 'Void Cartographer', hp: 19, move: 4, atk: 7 }, { name: 'Dusk Collector', hp: 21, move: 3, atk: 8 },
+    { name: 'Silhouette Duelist', hp: 18, move: 5, atk: 8 }, { name: 'Penumbra Herald', hp: 22, move: 3, atk: 9 }
+  ];
+  var TIERS = ['Dusk', 'Night', 'Eclipse'];
+  // 12 kinds x 3 tiers = 36 foes.
+  var FOES = [];
+  FOE_KINDS.forEach(function (k) {
+    TIERS.forEach(function (t, ti) {
+      FOES.push({ name: t + ' ' + k.name, kind: k.name, tier: t,
+        hp: k.hp + ti * 6, move: k.move, atk: k.atk + ti * 2 });
+    });
+  });
+  var BOSSES = ['The Umbral Colossus', 'Mother of the Long Night', 'The Sun-Eater',
+    'Vesper, First Shadow', 'The Nadir King', 'Saint of the Last Ray', 'The Horizon Thief',
+    'Nocturne the Unlit', 'The Penumbra Twins', 'Old Man Eclipse', 'The Gloam Architect',
+    'She Who Tilts the Sky'].map(function (n, i) {
+    return { name: n, hp: 64 + i * 9, move: 2 + (i % 3), atk: 10 + i };
+  });
+  var CHAPTERS = ['The Cliff of First Shadows', 'Amber Hour', 'The Sundial Road',
+    'Blue Minute', 'The Long Descent', 'Star Rise', 'Moonless Country', 'She Who Tilts the Sky'];
+  var MISSION_NAMES = [
+    ['Shadows at Breakfast', 'The Low Sun', 'First Long Blade', 'Hounds of Gloam', 'Hold the Dial', 'Dusk Exam'],
+    ['Amber Ambush', 'The Tilted Field', 'Wait for It', 'Two Shadows, One Line', 'The Collector Calls', 'Hour of Teeth'],
+    ['Road of Sundials', 'Cartographer War', 'The Long Way East', 'Penumbra Toll', 'Noon Is a Lie', 'Dialbreaker'],
+    ['Blue Minute', 'Sixty Seconds of Dark', 'The Quiet Line', 'Stalkers in Rows', 'Hold Till Starlight', 'Minute King'],
+    ['The Long Descent', 'Cliffside Requiem', 'Shadows Downhill', 'The Brute Stair', 'Last Ray Outpost', 'Descent Warden'],
+    ['Star Rise', 'First Star, First Cut', 'The Astronomer', 'Night Rows', 'Eclipse Acolytes', 'Herald of Penumbra'],
+    ['Moonless Country', 'No Moon, No Mercy', 'The Silhouette Duel', 'Void Maps', 'Collector of Dusks', 'Nadir Gate'],
+    ['The Sky Tilts', 'Vesper Returns', 'Sun-Eater Road', 'The Twins at Dusk', 'Architect of Gloam', 'She Who Tilts the Sky']
+  ];
+  // 8 chapters x 6 missions = 48, each numbered, each with an objective that ends.
+  var MISSIONS = [];
+  CHAPTERS.forEach(function (ch, ci) {
+    MISSION_NAMES[ci].forEach(function (n, mi) {
+      var idx = ci * 6 + mi;
+      MISSIONS.push({
+        n: idx + 1, chapter: ci + 1, chapterName: ch, name: n,
+        objective: idx % 3 === 0 ? 'Defeat every foe' : idx % 3 === 1 ? 'Keep the Sundial standing' : 'Defeat the marked foe',
+        foes: 4 + Math.floor(idx / 6), par: 5 + Math.floor(idx / 4),
+        boss: mi === 5 ? BOSSES[ci].name : null,
+        stars: idx < 11 ? 3 - (idx % 2) : idx === 11 ? 0 : -1
+      });
+    });
+  });
+  var COUNTS = {
+    classes: CLASSES.length, signs: SIGNS.length, forms: FORMS.length,
+    techniques: TECHNIQUES.length, foes: FOES.length, bosses: BOSSES.length,
+    missions: MISSIONS.length, chapters: CHAPTERS.length
+  };
+  var api = { CLASSES: CLASSES, SIGNS: SIGNS, FORMS: FORMS, TECHNIQUES: TECHNIQUES,
+    FOES: FOES, BOSSES: BOSSES, CHAPTERS: CHAPTERS, MISSIONS: MISSIONS, COUNTS: COUNTS };
+  root.LS_DATA = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

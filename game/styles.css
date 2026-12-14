@@ -1,12 +1,4 @@
-* { box-sizing: border-box; }
-body {
-  margin: 0; min-height: 100vh; display: grid; place-items: center;
-  background: linear-gradient(180deg, #bfe6f2, #cfe8b8);
-  font-family: Verdana, sans-serif; color: #24401f;
-}
-main { width: min(1280px, 100vw); padding: 10px; }
-canvas {
-  width: 100%; height: auto; display: block; border-radius: 14px;
-  box-shadow: 0 18px 50px rgba(36, 64, 31, .35); cursor: pointer;
-}
-.hint { text-align: center; font-size: 14px; line-height: 1.5; margin: 10px 4px 0; }
+html,body{margin:0;padding:0;background:#160d2c;min-height:100vh}
+body{display:flex;flex-direction:column;align-items:center}
+canvas{width:min(1280px,100vw);height:auto;display:block}
+.hint{color:#ffd9c4;font-family:Georgia,serif;font-size:15px;max-width:1180px;text-align:center;padding:10px 16px}
