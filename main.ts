@@ -1,4 +1,4 @@
-// TOPPLE ships as static game files plus screenshots.
+// SWARMWARD ships as static game files plus screenshots.
 // This entrypoint stages both folders and emits the scoring dossier.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -28,4 +28,4 @@ const dossier = buildDossier(targetRoot, {
   game_path_max_bytes: 1000,
 });
 fs.writeFileSync(path.join(targetRoot, 'dossier.json'), dossier);
-console.log('TOPPLE ready:', path.join(targetRoot, 'dossier.json'));
+console.log('SWARMWARD ready:', path.join(targetRoot, 'dossier.json'));
